@@ -32,6 +32,7 @@ h1{font-size:38px;margin:0;letter-spacing:3px;color:#ffd35c;text-shadow:3px 3px 
 <canvas id="cv"></canvas><div id="panel"></div><div id="bar"></div></div>
 <div id="scr"></div>
 <script>
+const BUILD='2026-12-09 21:04';
 const W=20,H=28,T=16,$=i=>document.getElementById(i),cv=$('cv'),cap=s=>s[0].toUpperCase()+s.slice(1);
 let cx=cv.getContext('2d');cv.width=W*T*4;cv.height=H*T*4;cx.setTransform(4,0,0,4,0,0);cx.imageSmoothingEnabled=false;
 /* ---------- data ---------- */
@@ -332,8 +333,10 @@ panel()});
 const scr=$('scr');
 function show(h,c){scr.className='show '+(c||'');scr.innerHTML=h;V=1}
 function hide(){scr.className='';V=0}
-function menu(){if(pend)location.reload();S.run=0;show('<h1>TITANHOLD</h1><p>Hold the Primordial Cores.</p><button onclick="map(0)">Play</button><button onclick="settings()">Settings</button><button onclick="quit()">Exit</button>','ctr')}
-function settings(){show('<h2>Settings</h2><button onclick="P.au^=1;save();settings()">Auto-start waves: '+(P.au?'on':'off')+'</button><button onclick="if(confirm(\'Erase all progress?\')){localStorage.removeItem(\'titanhold\');location.reload()}">Reset progress</button><button onclick="menu()">Back</button>','ctr')}
+function menu(){if(pend)location.reload();S.run=0;show('<h1>TITANHOLD</h1><p>Hold the Primordial Cores.<br><small>Build '+BUILD+'</small></p><button onclick="map(0)">Play</button><button onclick="settings()">Settings</button><button onclick="quit()">Exit</button>','ctr')}
+function settings(){show('<h2>Settings</h2><button onclick="P.au^=1;save();settings()">Auto-start waves: '+(P.au?'on':'off')+'</button><button onclick="if(confirm(\'Erase all progress?\')){localStorage.removeItem(\'titanhold\');location.reload()}">Reset progress</button><button onclick="updNow()">Check for updates</button><small>Version '+BUILD+'</small><button onclick="menu()">Back</button>','ctr')}
+function updNow(){show('<h2>Updating…</h2><p>Clearing the cached app and fetching the latest files. Your saved progress is kept.</p>','ctr');
+(async()=>{try{for(const k of await caches.keys())await caches.delete(k);for(const r of await navigator.serviceWorker.getRegistrations())await r.unregister()}catch(e){}location.href=location.pathname+'?u='+Date.now()})()}
 function quit(){try{window.close()}catch(e){}show('<h2>The titans rest</h2><p>Close this tab or app when you are ready to leave.</p><button onclick="menu()">Back to menu</button>','ctr')}
 function pause(){if(S.run&&!S.over)show('<h2>Paused</h2><button onclick="hide()">Resume</button><button onclick="start(CUR.loc,CUR.l)">Restart level</button><button onclick="map(0)">Quit to map</button>','ctr')}
 const locOpen=i=>i==0||P.d.slice((i-1)*8,i*8).every(x=>x);
@@ -359,11 +362,14 @@ function loop(n){const dt=Math.min(.05,(n-last)/1000);last=n;S.fl-=dt;
 if(S.run&&!V&&!S.over)for(let i=0;i<S.spd;i++)upd(dt);
 if(S.run){draw();hud()}requestAnimationFrame(loop)}
 menu();requestAnimationFrame(loop);
-if('serviceWorker'in navigator&&/^https?:/.test(location.protocol)){const had=!!navigator.serviceWorker.controller;let rl=0;
-navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{
-const chk=()=>reg.update().catch(()=>{}),go=w=>w&&w.postMessage({type:'SKIP_WAITING'}),arm=w=>w&&w.addEventListener('statechange',()=>{if(w.state=='installed'&&navigator.serviceWorker.controller)go(w)});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});
-if(reg.waiting&&navigator.serviceWorker.controller)go(reg.waiting);
-reg.addEventListener('updatefound',()=>arm(reg.installing));chk()}).catch(()=>{});
-navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!had||rl)return;rl=1;if(S.run&&!S.over)pend=1;else location.reload()})}
+// ---- self-updating: compares the server's copy of index.html with the one that is running
+let etag=null,rl=0;
+const reloadNow=()=>{if(S.run&&!S.over){pend=1;return}if(rl)return;rl=1;location.reload()};
+async function tag(){try{const r=await fetch('index.html',{method:'HEAD',cache:'no-store'});return r.headers.get('etag')||r.headers.get('last-modified')||null}catch(e){return null}}
+async function chkUpdate(){const t=await tag();if(!t)return;if(etag==null){etag=t;return}if(t!==etag)reloadNow()}
+if(/^https?:/.test(location.protocol)){chkUpdate();document.addEventListener('visibilitychange',()=>{if(!document.hidden)chkUpdate()});setInterval(()=>{if(!document.hidden)chkUpdate()},180000)}
+if('serviceWorker'in navigator&&/^https?:/.test(location.protocol)){const had=!!navigator.serviceWorker.controller;
+navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{const chk=()=>reg.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});chk();
+reg.addEventListener('updatefound',()=>{const w=reg.installing;w&&w.addEventListener('statechange',()=>{if(w.state=='installed'&&navigator.serviceWorker.controller)w.postMessage({type:'SKIP_WAITING'})})})}).catch(()=>{});
+navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had)reloadNow()})}
 </script></body></html>
