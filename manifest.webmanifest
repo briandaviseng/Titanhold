@@ -1,1 +1,20 @@
-{"name":"Titanhold","short_name":"Titanhold","description":"Hold the Primordial Cores with elemental titans.","start_url":"./index.html","scope":"./","display":"standalone","orientation":"portrait","background_color":"#120c1c","theme_color":"#120c1c","icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png","purpose":"any maskable"},{"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}
+{
+  "name": "TITANHOLD — FPS Tower Defense",
+  "short_name": "Titanhold",
+  "description": "Gamepad-first 3D FPS tower defense. Pick a map and Titan, hold the Core through 12 waves. Offline-ready.",
+  "id": "./index.html",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["fullscreen", "standalone", "minimal-ui"],
+  "orientation": "landscape",
+  "background_color": "#070a16",
+  "theme_color": "#070a16",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "./icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}
