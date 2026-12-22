@@ -1,4 +1,6 @@
 // TITANHOLD — decoupled simulation. Pure logic, no THREE.
+// Upgrades work during prep AND combat; a quick-upgrade command targets the
+// focused defender or the nearest one in front, so mid-wave upgrades are easy.
 import { BAL } from './balance.js';
 const TAU=Math.PI*2;
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -110,6 +112,14 @@ function tryUpgrade(s,t){if(t.level>=9)return ev(s,{type:'error',msg:'MAX TIER R
   t.maxHp=Math.round(t.def.hp*s.mb.towerHp*(1+.3*(t.level-1)));t.hp=t.maxHp;
   const newTier=tierOf(t.level);
   ev(s,{type:newTier>oldTier?'tierUp':'upgrade',pos:{x:t.x,y:t.padY,z:t.z},kind:t.kind,level:t.level,tier:newTier});}
+function quickUpgrade(s){
+  let t=s.towers.find(x=>x.id===s.focusId);
+  if(!t){const p=s.player,d=aimDir(p);let best=null,ba=.7;
+    for(const tw of s.towers){const v=norm({x:tw.x-p.x,y:tw.padY+1.2-(p.feet+BAL.player.eye),z:tw.z-p.z});
+      const dist=Math.hypot(tw.x-p.x,tw.z-p.z);if(dist>16)continue;const a=angleBetween(d,v);if(a<ba){ba=a;best=tw;}}
+    t=best;}
+  if(!t)return ev(s,{type:'error',msg:'NO DEFENDER IN SIGHT'});
+  tryUpgrade(s,t);}
 function tryRepair(s,t){const missing=t.maxHp-t.hp;if(missing<1)return ev(s,{type:'error',msg:'INTEGRITY FULL'});const cost=Math.ceil(missing*BAL.economy.repairPerHp);if(s.gold<cost)return ev(s,{type:'error',msg:`REPAIR NEEDS ${cost}g`});s.gold-=cost;s.stats.spent+=cost;t.hp=t.maxHp;ev(s,{type:'repair',pos:{x:t.x,y:t.padY,z:t.z},cost});}
 function salvage(s,t){const refund=Math.floor(t.invested*BAL.economy.salvage);s.gold+=refund;s.stats.earned+=refund;ev(s,{type:'salvage',pos:{x:t.x,y:t.padY,z:t.z},refund,kind:t.kind});removeTower(s,t);}
 function acquire(s,t){let best=null,bp=-1;const R=t.stats.range,minR=t.def.minRange||0;
@@ -209,8 +219,8 @@ function stepPlayer(s,cmd,dt){const P=BAL.player,p=s.player;
   p.bloom=Math.max(0,p.bloom-W.decay*dt);
   if(cmd.fire&&!s.buildMode){if(ws.reloading){}else if(ws.ammo<=0)startReload(s);else if(p.fireCd<=0)fire(s,cmd);}}
 function stepAim(s,cmd){const P=BAL.player,p=s.player;const eye={x:p.x,y:p.feet+P.eye,z:p.z},d=aimDir(p);
-  let fid=-1,fa=.10;
-  for(const t of s.towers){const c={x:t.x-eye.x,y:t.padY+1.2-eye.y,z:t.z-eye.z};const dist=Math.hypot(c.x,c.y,c.z);if(dist>30)continue;const a=angleBetween(d,norm(c));if(a<fa){fa=a;fid=t.id;}}
+  let fid=-1,fa=.12;
+  for(const t of s.towers){const c={x:t.x-eye.x,y:t.padY+1.3-eye.y,z:t.z-eye.z};const dist=Math.hypot(c.x,c.y,c.z);if(dist>32)continue;const a=angleBetween(d,norm(c));if(a<fa){fa=a;fid=t.id;}}
   s.focusId=fid;
   let pi=-1,pa=.115;
   for(const pad of s.pads){const c={x:pad.x-eye.x,y:pad.y+.35-eye.y,z:pad.z-eye.z};const dist=Math.hypot(c.x,c.y,c.z);if(dist>30)continue;const a=angleBetween(d,norm(c));if(a<pa){pa=a;pi=pad.i;}}
@@ -234,7 +244,8 @@ function handleActions(s,cmd,dt){const N=BAL.defenderOrder.length;
   const wantPlace=cmd.place||(cmd.firePressed&&s.buildMode);
   if(wantPlace){if(s.ghost.pad<0)ev(s,{type:'error',msg:'AIM AT A STONE PAD'});else if(!s.ghost.valid)ev(s,{type:'error',msg:s.ghost.reason});else placeTower(s,s.ghost.pad,s.ghost.kind);}
   const focus=s.towers.find(t=>t.id===s.focusId);
-  if(cmd.upgrade&&focus)tryUpgrade(s,focus);
+  if(cmd.upgradeAll)quickUpgrade(s);
+  else if(cmd.upgrade&&focus)tryUpgrade(s,focus);
   if(cmd.reload&&!focus)startReload(s);
   if(cmd.repair&&focus)tryRepair(s,focus);
   if(cmd.salvageHeld&&focus){if(s.salvageTarget!==focus.id){s.salvageTarget=focus.id;s.salvageHold=0;}s.salvageHold+=dt;if(s.salvageHold>=.6){salvage(s,focus);s.salvageHold=0;s.salvageTarget=-1;}}
