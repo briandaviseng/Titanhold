@@ -1,12 +1,29 @@
-/* TITANHOLD service worker.
-   Icons are drawn with OffscreenCanvas paths — no SVG decoding in a worker —
-   so valid 192/512 PNGs exist before Chrome audits installability. */
-const VERSION = 'titanhold-v7.0.0';
-const SHELL = ['./', './index.html', './icon.html', './manifest.webmanifest', './icons/icon.svg',
-  './src/main.js', './src/pwa.js', './src/balance.js', './src/sim.js', './src/input.js', './src/gfx.js', './src/ui.js', './src/audio.js'];
-const ICONS = [['icon-192.png', 192, 0], ['icon-512.png', 512, 0], ['icon-maskable-512.png', 512, .1], ['apple-touch-icon.png', 180, 0], ['favicon-32.png', 32, 0]];
+/* TITANHOLD service worker — keeps the lair opening offline.
+   Bump VERSION whenever you ship a new index.html or icon set; older
+   "titanhold-*" caches are removed on activate. */
+const VERSION = 'v25';
+const CACHE = 'titanhold-' + VERSION;
+const SHELL = [
+  './', './index.html', './manifest.json', './icons.html',
+  './icon-192.png', './icon-512.png', './icon-maskable-1024.png', './apple-touch-icon.png',
+  './icons/icon.svg',
+  './src/main.js', './src/balance.js', './src/sim.js', './src/input.js',
+  './src/gfx.js', './src/ui.js', './src/audio.js', './src/pwa.js',
+];
+// The 3D engine and fonts are cross-origin; cached separately so the lair still opens offline.
+const RUNTIME = 'titanhold-runtime-' + VERSION;
 const RUNTIME_HOSTS = ['cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
+const NAV_TIMEOUT = 4000;
+const PAGE = new URL('./index.html', self.registration.scope).href;
+const ICONS = [
+  ['icon-192.png', 192, 0], ['icon-512.png', 512, 0],
+  ['icon-maskable-1024.png', 1024, .1], ['apple-touch-icon.png', 180, 0],
+];
+const sleep = ms => new Promise(r => setTimeout(r, ms, null));
+const fresh = r => r && r.ok && r.type === 'basic' && !r.redirected;
 
+/* Fallback only: if the committed PNGs are not on the server yet, draw the
+   sigil with plain canvas paths so the manifest still resolves real images. */
 function drawSigil(g, S) {
   const u = S / 512;
   const bg = g.createRadialGradient(256 * u, 214 * u, 0, 256 * u, 214 * u, 400 * u);
@@ -43,11 +60,11 @@ function drawSigil(g, S) {
   vig.addColorStop(0, 'rgba(0,0,0,0)'); vig.addColorStop(1, 'rgba(0,0,0,.5)');
   g.fillStyle = vig; g.fillRect(0, 0, S, S);
 }
-async function materialiseIcons(cache) {
+async function ensureIcons(cache) {
   if (typeof OffscreenCanvas === 'undefined') return;
   for (const [name, size, pad] of ICONS) {
     try {
-      if (await cache.match('./icons/' + name)) continue;
+      if (await cache.match('./' + name)) continue;
       const c = new OffscreenCanvas(size, size), g = c.getContext('2d');
       g.fillStyle = '#1a1320'; g.fillRect(0, 0, size, size);
       g.save();
@@ -56,63 +73,69 @@ async function materialiseIcons(cache) {
       drawSigil(g, size);
       g.restore();
       const blob = await c.convertToBlob({ type: 'image/png' });
-      await cache.put('./icons/' + name, new Response(blob, { headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=31536000' } }));
-    } catch (_) { /* page-side rasterisation fills any gap */ }
+      await cache.put('./' + name, new Response(blob, { headers: { 'Content-Type': 'image/png', 'X-Titanhold-Icon': 'generated' } }));
+    } catch (_) { /* the committed file will answer instead */ }
   }
 }
 
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
-    const cache = await caches.open(VERSION);
-    await Promise.allSettled(SHELL.map(u => cache.add(u)));
-    await materialiseIcons(cache);
+    const c = await caches.open(CACHE);
+    await Promise.allSettled(SHELL.map(u => c.add(new Request(u, { cache: 'reload' })).catch(() => null)));
+    await ensureIcons(c);
     self.skipWaiting();
   })());
 });
-self.addEventListener('activate', e => {
-  e.waitUntil((async () => {
-    const keys = await caches.keys();
-    const fresh = await caches.open(VERSION);
-    for (const k of keys.filter(k => k !== VERSION)) {
-      const prev = await caches.open(k);
-      for (const [name] of ICONS) {
-        const hit = await prev.match('./icons/' + name);
-        if (hit && !(await fresh.match('./icons/' + name))) await fresh.put('./icons/' + name, hit.clone());
-      }
-      await caches.delete(k);
-    }
-    await materialiseIcons(fresh);
-    await self.clients.claim();
-  })());
-});
+self.addEventListener('activate', e => e.waitUntil(
+  caches.keys()
+    .then(ks => Promise.all(ks.filter(k => (k.startsWith('titanhold-') && k !== CACHE && k !== RUNTIME)).map(k => caches.delete(k))))
+    .then(() => self.clients.claim())
+));
 self.addEventListener('message', e => {
   const d = e.data;
   if (!d || d.type !== 'titanhold:icons') return;
   e.waitUntil((async () => {
-    const cache = await caches.open(VERSION);
+    const c = await caches.open(CACHE);
     for (const [name, dataUrl] of Object.entries(d.icons || {})) {
-      try { const blob = await (await fetch(dataUrl)).blob(); await cache.put('./icons/' + name, new Response(blob, { headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=31536000' } })); } catch (_) { }
+      try { const blob = await (await fetch(dataUrl)).blob(); await c.put('./' + name, new Response(blob, { headers: { 'Content-Type': 'image/png', 'X-Titanhold-Icon': 'generated' } })); } catch (_) { }
     }
   })());
 });
 self.addEventListener('fetch', e => {
-  const req = e.request; if (req.method !== 'GET') return;
-  const url = new URL(req.url);
-  const same = url.origin === self.location.origin, runtime = RUNTIME_HOSTS.includes(url.hostname);
-  if (!same && !runtime) return;
-  if (req.mode === 'navigate') {
-    e.respondWith((async () => {
-      const cache = await caches.open(VERSION);
-      try { const fresh = await fetch(req); cache.put(req, fresh.clone()); return fresh; }
-      catch (_) { return (await cache.match(req)) || (await cache.match('./index.html')) || (await cache.match('./')) || Response.error(); }
-    })()); return;
+  const req = e.request, u = new URL(req.url);
+  if (req.method !== 'GET' || req.headers.has('range')) return;
+  if (u.origin !== location.origin) {
+    if (RUNTIME_HOSTS.includes(u.hostname)) e.respondWith(engine(req));
+    return;
   }
-  e.respondWith((async () => {
-    const cache = await caches.open(VERSION);
-    const hit = await cache.match(req);
-    if (hit && url.pathname.includes('/icons/')) return hit;
-    const net = fetch(req).then(res => { if (res && (res.ok || res.type === 'opaque')) cache.put(req, res.clone()); return res; }).catch(() => null);
-    if (hit) { e.waitUntil?.(net); return hit; }
-    const res = await net; return res || Response.error();
-  })());
+  e.respondWith(req.mode === 'navigate' ? page(e) : asset(e));
 });
+
+async function page(e) {
+  const net = fetch(e.request).then(async r => {
+    if (fresh(r)) await (await caches.open(CACHE)).put(PAGE, r.clone());
+    return r;
+  });
+  e.waitUntil(net.catch(() => { }));
+  const quick = await Promise.race([net.catch(() => null), sleep(NAV_TIMEOUT)]);
+  if (quick) return quick;
+  return (await caches.match(PAGE)) || net;
+}
+async function asset(e) {
+  const cache = await caches.open(CACHE);
+  const hit = await cache.match(e.request);
+  const net = fetch(e.request).then(async r => {
+    if (fresh(r)) await cache.put(e.request, r.clone());
+    return r;
+  }).catch(() => null);
+  if (hit) { e.waitUntil(net); return hit; }
+  const r = await net;
+  return r || Response.error();
+}
+async function engine(req) {
+  const cache = await caches.open(RUNTIME);
+  const hit = await cache.match(req);
+  if (hit) return hit;
+  try { const r = await fetch(req); if (r && (r.ok || r.type === 'opaque')) cache.put(req, r.clone()); return r; }
+  catch (_) { return Response.error(); }
+}
