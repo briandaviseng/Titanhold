@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1a1320">
+<title>TITANHOLD — Icon Forge</title>
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Alegreya+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --void:#140f18;--bg:#1e1724;--panel:rgba(38,29,44,.92);--panel2:rgba(52,40,58,.94);
+  --line:#5c4a64;--line2:#7d6684;--ink:#f6ecd8;--muted:#c4b3a0;--dim:#95867c;
+  --torch:#ffb347;--ember:#ff5a26;--ice:#7fd4ff;--storm:#ffd23d;--crystal:#d08aff;
+  --gold:#ffc23d;--ok:#8fe08a;--red:#ff5a4a;--focus:#fff6e4;
+  --chamfer:polygon(13px 0,100% 0,100% calc(100% - 13px),calc(100% - 13px) 100%,0 100%,0 13px);
+  --chamfer-s:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);
+  --disp:'Cinzel',Georgia,serif;--body:'Alegreya Sans',system-ui,sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--void);color:var(--ink);font-family:var(--body);min-height:100vh;overflow-x:hidden}
+::-webkit-scrollbar{width:11px}
+::-webkit-scrollbar-track{background:#241b2c;border-left:1px solid #3f3148}
+::-webkit-scrollbar-thumb{background:linear-gradient(180deg,#8a7092,#5c4a64);border:2px solid #241b2c;border-radius:2px}
+::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,var(--torch),#8a7092)}
+*{scrollbar-width:thin;scrollbar-color:#8a7092 #241b2c}
+#amb{position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:radial-gradient(58% 44% at 26% 14%,rgba(255,90,38,.16),transparent 70%),
+             radial-gradient(46% 40% at 80% 72%,rgba(208,138,255,.11),transparent 70%),
+             radial-gradient(40% 34% at 62% 34%,rgba(127,212,255,.06),transparent 70%)}
+header{position:sticky;top:0;z-index:20;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 22px;background:rgba(20,15,24,.88);backdrop-filter:blur(8px);box-shadow:0 1px 0 var(--line)}
+.brand{display:flex;align-items:center;gap:12px;font-family:var(--disp);font-weight:800;letter-spacing:.22em;font-size:15px}
+.brand img{width:30px;height:30px;border-radius:7px;box-shadow:0 0 14px rgba(255,90,38,.4);background:#1a1320}
+.brand small{font-family:var(--body);font-weight:800;letter-spacing:.3em;font-size:10px;color:var(--torch)}
+.back{font-weight:800;letter-spacing:.14em;font-size:12px;color:var(--muted);text-decoration:none;padding:9px 15px;box-shadow:inset 0 0 0 1px var(--line);clip-path:var(--chamfer-s);transition:all .15s}
+.back:hover{color:var(--torch);box-shadow:inset 0 0 0 2px var(--torch)}
+main{position:relative;z-index:2;max-width:1180px;margin:0 auto;padding:32px 22px 70px}
+.hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(320px,.9fr);gap:26px;align-items:start}
+@media(max-width:980px){.hero{grid-template-columns:1fr}}
+.kicker{font-weight:800;letter-spacing:.4em;font-size:11px;color:var(--torch);text-shadow:0 0 12px rgba(255,179,71,.6)}
+h1{font-family:var(--disp);font-weight:800;font-size:clamp(26px,4vw,40px);letter-spacing:.1em;margin:8px 0 8px;background:linear-gradient(100deg,var(--torch),var(--ember) 55%,var(--crystal));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lede{color:var(--muted);font-size:15px;line-height:1.6;max-width:58ch;margin-bottom:20px}
+.lede b{color:var(--ink)}
+.stage{position:relative;display:flex;align-items:center;justify-content:center;padding:40px 20px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line),0 20px 60px rgba(0,0,0,.55);clip-path:var(--chamfer);min-height:420px;transition:background .25s}
+.stage::before{content:"";position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--torch),var(--ember) 45%,transparent)}
+.stage[data-bg="cavern"]{background:radial-gradient(70% 60% at 50% 40%,#2c2036,#150f1a 76%)}
+.stage[data-bg="char"]{background:#241b2c}
+.stage[data-bg="parch"]{background:#f6ecd8}
+.stage[data-bg="white"]{background:#fff}
+.stage[data-bg="check"]{background:repeating-conic-gradient(#2c2036 0 25%,#1a1320 0 50%) 0 0/28px 28px}
+.frame{position:relative;width:min(56vmin,360px);aspect-ratio:1;overflow:hidden;transition:border-radius .25s,box-shadow .25s;animation:hover 5s ease-in-out infinite}
+@keyframes hover{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+.frame canvas{display:block;width:100%;height:100%}
+.stage.glow .frame{box-shadow:0 0 0 1px rgba(255,179,71,.25),0 0 60px rgba(255,90,38,.45),0 0 140px rgba(208,138,255,.22),0 26px 60px rgba(0,0,0,.6)}
+.safe{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity .2s}
+.stage.safe-on .safe{opacity:1}
+.cap{position:absolute;left:18px;bottom:12px;font-size:11px;font-weight:800;letter-spacing:.24em;color:var(--dim)}
+.stage[data-bg="parch"] .cap,.stage[data-bg="white"] .cap{color:#7d6f66}
+.panel{background:var(--panel);box-shadow:inset 0 0 0 1px var(--line),0 16px 46px rgba(0,0,0,.5);clip-path:var(--chamfer);padding:24px}
+.panel::before{content:"";display:block;height:2px;margin:-24px -24px 18px;background:linear-gradient(90deg,var(--ice),var(--crystal) 50%,transparent)}
+.grp{font-weight:800;letter-spacing:.3em;font-size:10.5px;color:var(--torch);margin:18px 0 11px;display:flex;align-items:center;gap:10px}
+.grp:first-of-type{margin-top:0}
+.grp::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--line2),transparent)}
+.swatches{display:flex;gap:8px;flex-wrap:wrap}
+.sw{width:38px;height:38px;cursor:pointer;border:0;clip-path:var(--chamfer-s);box-shadow:inset 0 0 0 1px var(--line2);transition:transform .12s,box-shadow .12s}
+.sw:hover{transform:translateY(-2px)}
+.sw.sel{box-shadow:inset 0 0 0 2.5px var(--focus);filter:drop-shadow(0 0 8px rgba(255,194,61,.7))}
+.sw[data-bg="cavern"]{background:radial-gradient(70% 60% at 50% 40%,#2c2036,#150f1a)}
+.sw[data-bg="char"]{background:#241b2c}.sw[data-bg="parch"]{background:#f6ecd8}.sw[data-bg="white"]{background:#fff}
+.sw[data-bg="check"]{background:repeating-conic-gradient(#2c2036 0 25%,#1a1320 0 50%) 0 0/12px 12px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;font-size:13.5px;font-weight:700;color:var(--muted)}
+select{font-family:var(--body);font-weight:800;font-size:12px;letter-spacing:.06em;color:var(--ink);background:#31253c;border:1px solid var(--line2);padding:9px 12px;cursor:pointer;min-width:154px;appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23ffb347'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
+.toggle{font-family:var(--body);font-weight:800;font-size:11.5px;letter-spacing:.1em;color:var(--muted);background:#31253c;border:1px solid var(--line2);padding:9px 15px;cursor:pointer;min-width:76px;transition:all .15s}
+.toggle.on{color:var(--ok);border-color:#4f8258;box-shadow:0 0 10px rgba(143,224,138,.2)}
+.btn{cursor:pointer;font-family:var(--body);font-weight:800;letter-spacing:.12em;font-size:12.5px;color:var(--ink);background:var(--panel2);border:0;box-shadow:inset 0 0 0 1px var(--line2);clip-path:var(--chamfer-s);padding:13px 16px;transition:all .15s;display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%}
+.btn:hover{box-shadow:inset 0 0 0 2px var(--torch);transform:translateY(-1px);color:var(--torch)}
+.btn.primary{background:linear-gradient(100deg,var(--ember),var(--torch));color:#2a1204;box-shadow:inset 0 0 0 1px #ffd08a}
+.btn.primary:hover{color:#000;box-shadow:inset 0 0 0 2px #fff}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:11px}
+.grid .wide{grid-column:1/-1}
+.hint{font-size:11.5px;color:var(--dim);line-height:1.6;margin-top:13px}
+.hint code{color:var(--ice);font-family:ui-monospace,monospace;font-size:11px}
+section{margin-top:44px}
+h2{font-family:var(--disp);font-weight:800;letter-spacing:.2em;font-size:17px;margin-bottom:5px}
+.sub{color:var(--muted);font-size:13px;font-weight:700;letter-spacing:.08em;margin-bottom:18px}
+.files{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.file{padding:18px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line);clip-path:var(--chamfer-s);display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.file canvas{width:76px;height:76px;border-radius:17px;box-shadow:0 8px 20px rgba(0,0,0,.5);background:#1a1320}
+.file .fn{font-family:ui-monospace,monospace;font-size:12px;color:var(--ice);word-break:break-all}
+.file .fs{font-size:10.5px;font-weight:800;letter-spacing:.16em;color:var(--dim)}
+.file .st{font-size:11px;font-weight:800;letter-spacing:.1em}
+.file .st.ok{color:var(--ok)}.file .st.bad{color:var(--red)}
+.ladder{display:flex;align-items:flex-end;gap:22px;flex-wrap:wrap;padding:26px 24px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line);clip-path:var(--chamfer)}
+.rung{display:flex;flex-direction:column;align-items:center;gap:8px}
+.rung canvas{border-radius:18%;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+.rung span{font-family:var(--disp);font-size:10.5px;color:var(--dim);letter-spacing:.1em}
+.steps{padding:24px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line);clip-path:var(--chamfer);color:var(--muted);font-size:14px;line-height:1.8}
+.steps b{color:var(--ink)}
+.steps ol{margin:10px 0 0 22px}
+.steps li{margin-bottom:7px}
+.steps code{color:var(--ice);font-family:ui-monospace,monospace;font-size:12.5px;background:rgba(127,212,255,.08);padding:2px 6px;border-radius:4px}
+#toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);z-index:50;opacity:0;pointer-events:none;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line),0 10px 30px rgba(0,0,0,.6);clip-path:var(--chamfer-s);padding:12px 22px;font-weight:800;font-size:13px;letter-spacing:.06em;color:var(--ok);transition:all .25s}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+#toast.err{color:var(--red)}
+@media (prefers-reduced-motion:reduce){.frame{animation:none}}
+</style>
+</head>
+<body>
+<div id="amb"></div>
+<header>
+  <div class="brand"><img id="brand" alt="">TITANHOLD <small>· ICON FORGE</small></div>
+  <a class="back" href="./index.html">← BACK TO THE DEPTHS</a>
+</header>
+<main>
+  <div class="hero">
+    <div>
+      <div class="kicker">INSTALL IDENTITY · FOUR REAL FILES</div>
+      <h1>THE HEARTSTONE SIGIL</h1>
+      <p class="lede">Chrome builds a Titanhold launch card only when the manifest points at <b>real PNG files on the server</b>. Download all four below and commit them at the repo root — or run <b>node tools/icons.mjs</b> and let the bundled Action do it.</p>
+      <div class="stage glow" id="stage" data-bg="cavern">
+        <div class="frame" id="frame"><canvas id="big" width="512" height="512"></canvas></div>
+        <svg class="safe" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 0h100v100H0z M50 10a40 40 0 1 0 0 80a40 40 0 1 0 0-80z" fill-rule="evenodd" fill="rgba(20,15,24,.55)"/>
+          <circle cx="50" cy="50" r="40" fill="none" stroke="#ffd23d" stroke-width=".7" stroke-dasharray="2.5 2.5"/>
+        </svg>
+        <div class="cap" id="cap">CAVERN · SQUARE · 512 MASTER</div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="grp">PREVIEW</div>
+      <div class="swatches" id="swatches">
+        <button class="sw sel" data-bg="cavern" title="Cavern"></button>
+        <button class="sw" data-bg="char" title="Charcoal"></button>
+        <button class="sw" data-bg="parch" title="Parchment"></button>
+        <button class="sw" data-bg="white" title="White"></button>
+        <button class="sw" data-bg="check" title="Checker"></button>
+      </div>
+      <div class="row"><span>Launcher mask</span>
+        <select id="mask"><option value="0">SQUARE</option><option value="22">ROUNDED</option><option value="50">CIRCLE</option></select></div>
+      <div class="row"><span>Maskable safe zone</span><button class="toggle" id="safe">OFF</button></div>
+      <div class="row"><span>Torch glow</span><button class="toggle on" id="glow">ON</button></div>
+      <div class="row"><span>Size ladder</span><button class="toggle on" id="ladder-t">ON</button></div>
+      <div class="grp">EXPORT</div>
+      <div class="grid">
+        <button class="btn primary wide" id="all">DOWNLOAD ALL FOUR</button>
+        <button class="btn" id="one192">192 PNG</button>
+        <button class="btn" id="one512">512 PNG</button>
+        <button class="btn" id="onemask">MASKABLE 1024</button>
+        <button class="btn" id="oneapple">APPLE 180</button>
+        <button class="btn wide" id="check">CHECK SERVER FILES</button>
+        <button class="btn wide" id="reset">RESET VIEW</button>
+      </div>
+      <p class="hint">Filenames must stay exactly <code>icon-192.png</code>, <code>icon-512.png</code>, <code>icon-maskable-1024.png</code>, <code>apple-touch-icon.png</code> and sit beside <code>index.html</code>.</p>
+    </div>
+  </div>
+
+  <section>
+    <h2>THE FOUR FILES</h2>
+    <div class="sub">EXACTLY WHAT manifest.json POINTS AT</div>
+    <div class="files" id="files"></div>
+  </section>
+
+  <section id="ladder-sec">
+    <h2>SIZE LADDER</h2>
+    <div class="sub">THE SIGIL MUST HOLD FROM FAVICON TO SPLASH</div>
+    <div class="ladder" id="ladder"></div>
+  </section>
+
+  <section>
+    <h2>FINISH THE INSTALL</h2>
+    <div class="sub">WHY CHROME STILL SHOWS ITS OWN BADGE</div>
+    <div class="steps">
+      A home-screen icon made with <b>Add to Home screen</b> is a bookmark: it opens a Chrome tab and keeps Chrome's badge forever. A real install needs the manifest's PNGs to resolve over the network.
+      <ol>
+        <li>Download all four files here, or run <code>node tools/icons.mjs</code>.</li>
+        <li>Commit them at the repo root next to <code>index.html</code> and push.</li>
+        <li>Delete the old Titanhold shortcut from your home screen.</li>
+        <li>Reload the game once online, then use <b>Install app</b> in Chrome's menu.</li>
+      </ol>
+    </div>
+  </section>
+</main>
+<div id="toast"></div>
+
+<script>
+const SIZES=[
+  {name:'icon-192.png',size:192,pad:0,label:'HOME · ANY'},
+  {name:'icon-512.png',size:512,pad:0,label:'SPLASH · ANY'},
+  {name:'icon-maskable-1024.png',size:1024,pad:.1,label:'ANDROID · MASKABLE'},
+  {name:'apple-touch-icon.png',size:180,pad:0,label:'IOS HOME'},
+];
+function draw(g,S,pad){
+  const u=S/512;
+  g.save();
+  g.fillStyle='#1a1320';g.fillRect(0,0,S,S);
+  const inset=S*pad;g.translate(inset,inset);g.scale((S-inset*2)/S,(S-inset*2)/S);
+  const bg=g.createRadialGradient(256*u,214*u,0,256*u,214*u,400*u);
+  bg.addColorStop(0,'#4a3550');bg.addColorStop(.52,'#241a2c');bg.addColorStop(1,'#0f0b13');
+  g.fillStyle=bg;g.fillRect(0,0,S,S);
+  g.strokeStyle='rgba(240,230,210,.07)';g.lineWidth=2*u;
+  for(const y of [96,176,336,416]){g.beginPath();g.moveTo(0,y*u);g.lineTo(S,y*u);g.stroke();}
+  for(const [x,y0,y1] of [[64,96,176],[160,176,336],[448,96,176],[352,176,336],[96,336,416],[416,336,416]]){g.beginPath();g.moveTo(x*u,y0*u);g.lineTo(x*u,y1*u);g.stroke();}
+  for(const cx of [140,372]){const t=g.createRadialGradient(cx*u,216*u,0,cx*u,216*u,34*u);t.addColorStop(0,'rgba(255,208,138,.95)');t.addColorStop(.45,'rgba(255,154,58,.45)');t.addColorStop(1,'rgba(255,90,38,0)');g.fillStyle=t;g.beginPath();g.arc(cx*u,216*u,34*u,0,6.2832);g.fill();}
+  const stone=g.createLinearGradient(0,118*u,0,410*u);stone.addColorStop(0,'#6a5a62');stone.addColorStop(1,'#3a2c40');
+  g.strokeStyle=stone;g.lineWidth=26*u;g.lineCap='round';
+  g.beginPath();g.moveTo(140*u,410*u);g.lineTo(140*u,232*u);g.quadraticCurveTo(140*u,118*u,256*u,118*u);g.quadraticCurveTo(372*u,118*u,372*u,232*u);g.lineTo(372*u,410*u);g.stroke();
+  g.strokeStyle='rgba(255,179,71,.35)';g.lineWidth=3*u;
+  g.beginPath();g.moveTo(153*u,408*u);g.lineTo(153*u,236*u);g.quadraticCurveTo(153*u,131*u,256*u,131*u);g.quadraticCurveTo(359*u,131*u,359*u,236*u);g.lineTo(359*u,408*u);g.stroke();
+  const halo=g.createRadialGradient(256*u,292*u,0,256*u,292*u,122*u);
+  halo.addColorStop(0,'rgba(255,106,48,.6)');halo.addColorStop(1,'rgba(255,106,48,0)');
+  g.fillStyle=halo;g.beginPath();g.ellipse(256*u,292*u,112*u,122*u,0,0,6.2832);g.fill();
+  const face=(pts,c0,c1)=>{const gr=g.createLinearGradient(pts[0][0]*u,pts[0][1]*u,pts[2][0]*u,pts[2][1]*u);gr.addColorStop(0,c0);gr.addColorStop(1,c1);g.fillStyle=gr;g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0]*u,p[1]*u):g.moveTo(p[0]*u,p[1]*u));g.closePath();g.fill();g.strokeStyle='rgba(42,16,32,.35)';g.lineWidth=2*u;g.stroke();};
+  face([[256,168],[180,282],[256,282]],'#ffeec4','#ffb347');
+  face([[256,168],[332,282],[256,282]],'#ffab4a','#ff5a26');
+  face([[180,282],[256,408],[256,282]],'#e8542c','#9c2a62');
+  face([[332,282],[256,408],[256,282]],'#bc3654','#74248c');
+  g.strokeStyle='rgba(255,228,176,.9)';g.lineWidth=3*u;g.lineJoin='round';
+  g.beginPath();g.moveTo(256*u,168*u);g.lineTo(332*u,282*u);g.lineTo(256*u,408*u);g.lineTo(180*u,282*u);g.closePath();g.stroke();
+  const core=g.createRadialGradient(256*u,282*u,0,256*u,282*u,34*u);
+  core.addColorStop(0,'#fff8e8');core.addColorStop(.55,'rgba(255,194,90,.85)');core.addColorStop(1,'rgba(255,179,71,0)');
+  g.fillStyle=core;g.beginPath();g.arc(256*u,282*u,34*u,0,6.2832);g.fill();
+  const dia=(cx,cy,r,fill)=>{g.fillStyle=fill;g.beginPath();g.moveTo(cx*u,(cy-r)*u);g.lineTo((cx+r)*u,cy*u);g.lineTo(cx*u,(cy+r)*u);g.lineTo((cx-r)*u,cy*u);g.closePath();g.fill();g.strokeStyle='rgba(255,255,255,.55)';g.lineWidth=1.5*u;g.stroke();};
+  g.strokeStyle='rgba(255,210,61,.5)';g.lineWidth=3*u;g.beginPath();g.moveTo(208*u,160*u);g.lineTo(304*u,160*u);g.stroke();
+  dia(208,160,11,'#8fe0ff');dia(256,150,15,'#ffd23d');dia(304,160,11,'#ff6a30');
+  g.fillStyle='#ffb347';
+  for(const [cx,cy,r] of [[356,414,5],[349,422,3.5],[331,428,5],[306,432,3.5],[256,434,5],[206,432,3.5],[181,428,5],[163,422,3.5],[156,414,5]]){g.beginPath();g.arc(cx*u,cy*u,r*u,0,6.2832);g.fill();}
+  const vig=g.createRadialGradient(256*u,256*u,180*u,256*u,256*u,370*u);
+  vig.addColorStop(0,'rgba(0,0,0,0)');vig.addColorStop(1,'rgba(0,0,0,.5)');
+  g.fillStyle=vig;g.fillRect(0,0,S,S);
+  g.restore();
+}
+function make(size,pad){const c=document.createElement('canvas');c.width=c.height=size;draw(c.getContext('2d'),size,pad);return c;}
+const $=id=>document.getElementById(id);
+const big=$('big');draw(big.getContext('2d'),512,0);
+$('brand').src=make(192,0).toDataURL('image/png');
+const state={bg:'cavern',mask:'0',safe:false,glow:true,ladder:true};
+const BG={cavern:'CAVERN',char:'CHARCOAL',parch:'PARCHMENT',white:'WHITE',check:'CHECKER'};
+const MK={'0':'SQUARE','22':'ROUNDED','50':'CIRCLE'};
+function apply(){
+  const st=$('stage');st.dataset.bg=state.bg;
+  st.classList.toggle('glow',state.glow);st.classList.toggle('safe-on',state.safe);
+  $('frame').style.borderRadius=state.mask+'%';
+  $('cap').textContent=`${BG[state.bg]} · ${MK[state.mask]} · 512 MASTER`;
+  $('ladder-sec').style.display=state.ladder?'':'none';
+  document.querySelectorAll('.sw').forEach(b=>b.classList.toggle('sel',b.dataset.bg===state.bg));
+  const t=(id,on)=>{const e=$(id);e.classList.toggle('on',on);e.textContent=on?'ON':'OFF';};
+  t('safe',state.safe);t('glow',state.glow);t('ladder-t',state.ladder);
+}
+document.querySelectorAll('.sw').forEach(b=>b.addEventListener('click',()=>{state.bg=b.dataset.bg;apply();}));
+$('mask').addEventListener('change',e=>{state.mask=e.target.value;apply();});
+$('safe').addEventListener('click',()=>{state.safe=!state.safe;apply();});
+$('glow').addEventListener('click',()=>{state.glow=!state.glow;apply();});
+$('ladder-t').addEventListener('click',()=>{state.ladder=!state.ladder;apply();});
+$('reset').addEventListener('click',()=>{Object.assign(state,{bg:'cavern',mask:'0',safe:false,glow:true,ladder:true});$('mask').value='0';apply();toast('VIEW RESET');});
+let tt=null;
+function toast(m,err){const t=$('toast');t.textContent=m;t.classList.toggle('err',!!err);t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2400);}
+function save(canvas,name){canvas.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast(name+' DOWNLOADING');},'image/png');}
+const files=$('files');
+SIZES.forEach(s=>{
+  const d=document.createElement('div');d.className='file';
+  const c=make(s.size,s.pad);c.style.width=c.style.height='76px';
+  d.appendChild(c);
+  const fn=document.createElement('div');fn.className='fn';fn.textContent=s.name;d.appendChild(fn);
+  const fs=document.createElement('div');fs.className='fs';fs.textContent=`${s.size} × ${s.size} · ${s.label}`;d.appendChild(fs);
+  const st=document.createElement('div');st.className='st';st.textContent='NOT CHECKED';d.appendChild(st);
+  const b=document.createElement('button');b.className='btn';b.textContent='DOWNLOAD';b.addEventListener('click',()=>save(c,s.name));d.appendChild(b);
+  s.statusEl=st;files.appendChild(d);
+});
+const ladder=$('ladder');
+[16,24,32,48,64,96,128,192].forEach(n=>{const r=document.createElement('div');r.className='rung';const c=make(n,0);c.style.width=c.style.height=n+'px';r.appendChild(c);const s=document.createElement('span');s.textContent=n;r.appendChild(s);ladder.appendChild(r);});
+$('one192').addEventListener('click',()=>save(make(192,0),'icon-192.png'));
+$('one512').addEventListener('click',()=>save(make(512,0),'icon-512.png'));
+$('onemask').addEventListener('click',()=>save(make(1024,.1),'icon-maskable-1024.png'));
+$('oneapple').addEventListener('click',()=>save(make(180,0),'apple-touch-icon.png'));
+$('all').addEventListener('click',()=>{SIZES.forEach((s,i)=>setTimeout(()=>save(make(s.size,s.pad),s.name),i*500));});
+async function check(){
+  for(const s of SIZES){
+    s.statusEl.textContent='CHECKING…';s.statusEl.className='st';
+    try{
+      const r=await fetch('./'+s.name,{cache:'no-store'});
+      const gen=r.headers.get('X-Titanhold-Icon')==='generated';
+      if(r.ok&&!gen){s.statusEl.textContent='ON SERVER ✓';s.statusEl.className='st ok';}
+      else{s.statusEl.textContent=gen?'WORKER FALLBACK — COMMIT FILE':'MISSING — COMMIT FILE';s.statusEl.className='st bad';}
+    }catch(_){s.statusEl.textContent='MISSING — COMMIT FILE';s.statusEl.className='st bad';}
+  }
+  toast('SERVER FILES CHECKED');
+}
+$('check').addEventListener('click',check);
+apply();check();
+</script>
+</body>
+</html>
