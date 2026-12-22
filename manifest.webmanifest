@@ -2,7 +2,7 @@
   "name": "TITANHOLD — Depths of the Heartstone",
   "short_name": "Titanhold",
   "description": "Gamepad-first cavern-lair FPS defense. Three elemental creatures, eight depths, guard the Heartstone. Offline-ready.",
-  "id": "/titanhold/",
+  "id": "./index.html",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
