@@ -1,0 +1,178 @@
+// ============================================================
+// TITANHOLD — pure balance & world data. No rendering imports.
+// Maps, Titan forms, currencies, and the persistent upgrade tree.
+// ============================================================
+export const BAL = {
+  version: '2.0.0',
+  diff: {
+    recruit:   { label:'RECRUIT',   desc:'Forgiving waves, richer bounties. Learn the bastion.', hp:0.8,  bounty:1.2, start:180, core:100 },
+    veteran:   { label:'VETERAN',   desc:'The intended siege. Every pad matters.',               hp:1.0,  bounty:1.0, start:150, core:100 },
+    nightmare: { label:'NIGHTMARE', desc:'Relentless swarms, lean economy. No mistakes.',        hp:1.35, bounty:0.9, start:120, core:100 },
+  },
+  prep: { first: 35, between: 22 },
+  economy: { earlyPerSec: 2, salvage: 0.6, repairPerHp: 0.35, waveBonus: w => 40 + w * 10 },
+  core: { hp: 100, radius: 2.3, daisR: 5.4 },
+  player: {
+    hp:100, radius:0.42, height:1.75, eye:1.62, walk:5.3, sprint:8.0, accel:42, airAccel:9,
+    jump:5.9, gravity:15.5, step:0.55, dashSpeed:15.5, dashTime:0.16, dashCd:2.3,
+    regenDelay:4, regenRate:15, respawn:3, deathPenalty:0.12, spawn:{ x:0, z:11.5 },
+  },
+  weapon: {
+    name:'ION CARBINE', dmg:12, critMul:1.7, rps:9.5, mag:24, reload:1.35, range:130,
+    spread:0.010, bloomPerShot:0.0045, bloomMax:0.038, bloomDecay:0.10,
+    adsZoom:0.72, adsSpreadMul:0.32, assistConePad:0.060, assistConeKb:0.022,
+  },
+  towerOrder: ['pulse','mortar','cryo','arc','venom'],
+  towers: {
+    pulse:  { name:'PULSE TURRET', short:'PULSE',  color:0x3ae7ff, css:'#3ae7ff', cost:60,  hp:130, range:11,  rate:2.9,  dmg:8,  projSpeed:30, air:true,
+      desc:'Rapid ion bolts. Reliable single-target fire.',
+      upg:[{cost:45,dmg:1.55,range:1.12,rate:1.15},{cost:75,dmg:1.6,range:1.12,rate:1.18}] },
+    mortar: { name:'EMBER MORTAR', short:'MORTAR', color:0xff6a2b, css:'#ff6a2b', cost:110, hp:150, range:16, minRange:5, rate:0.55, dmg:26, splash:3.3,
+      burn:{dps:5,dur:3}, air:false, shellSpeed:13, desc:'Arcing shells. Splash + burn. Ground only.',
+      upg:[{cost:85,dmg:1.5,range:1.1,rate:1.15,splash:1.15},{cost:130,dmg:1.55,range:1.1,rate:1.2,splash:1.15}] },
+    cryo:   { name:'CRYO PYLON',   short:'CRYO',   color:0x9fd8ff, css:'#9fd8ff', cost:90,  hp:120, range:7.5, rate:0.62, dmg:5,  slow:{mul:0.55,dur:2.3}, air:true,
+      desc:'Frost pulses chill everything nearby.',
+      upg:[{cost:65,dmg:1.5,range:1.15,rate:1.1,slowMul:0.82},{cost:100,dmg:1.5,range:1.15,rate:1.1,slowMul:0.78}] },
+    arc:    { name:'ARC SPIRE',    short:'ARC',    color:0x8b5cff, css:'#8b5cff', cost:140, hp:120, range:12,  rate:1.05, dmg:15, chain:3, chainRange:6.5, falloff:0.75, stun:0.14, air:true,
+      desc:'Lightning leaps between packed foes. Pierces armor.',
+      upg:[{cost:100,dmg:1.5,range:1.1,rate:1.15,chain:1},{cost:150,dmg:1.55,range:1.1,rate:1.2,chain:1}] },
+    venom:  { name:'VENOM SPRAYER',short:'VENOM',  color:0xa4ff3d, css:'#a4ff3d', cost:100, hp:120, range:8.5, rate:2.0,  dmg:2,  venom:{dps:3.2,dur:4,max:5}, cone:0.72, air:true,
+      desc:'Stacking toxin cones melt armored hulls.',
+      upg:[{cost:70,dmg:1.5,range:1.12,rate:1.15,venomDps:1.35},{cost:110,dmg:1.5,range:1.12,rate:1.2,venomDps:1.35}] },
+  },
+  enemies: {
+    scuttler:{ name:'SCUTTLER', hp:26,  speed:3.5, radius:0.42, height:0.7, coreDmg:4,  contact:6,  bounty:6,   color:0xff3d8e, fly:false },
+    husk:    { name:'HUSK',     hp:74,  speed:2.25,radius:0.5,  height:1.7, coreDmg:8,  contact:10, bounty:10,  color:0xd94fff, fly:false },
+    wisp:    { name:'WISP',     hp:36,  speed:3.9, radius:0.4,  height:0.8, coreDmg:6,  contact:8,  bounty:9,   color:0xff7ad9, fly:true, hover:2.3 },
+    splitter:{ name:'SPLITTER', hp:64,  speed:2.5, radius:0.55, height:1.0, coreDmg:8,  contact:9,  bounty:12,  color:0xff5ca8, fly:false, split:{type:'scuttler',n:2,hpMul:0.85} },
+    bulwark: { name:'BULWARK',  hp:250, speed:1.35,radius:0.85, height:2.0, armor:4, coreDmg:18, contact:16, bounty:18, color:0xc23dff, fly:false, stomp:{dmg:18,r:3.0,cd:2.6} },
+    ravager: { name:'RAVAGER',  hp:95,  speed:2.7, radius:0.5,  height:1.5, coreDmg:10, contact:12, bounty:14,  color:0xff2e5f, fly:false, siege:{dmg:13,cd:1.15,r:3.2} },
+    herald:  { name:'THE HERALD', hp:1500, speed:1.05, radius:1.5, height:3.4, armor:6, coreDmg:40, contact:24, bounty:120, color:0xff2e5f, fly:false, boss:true,
+      stomp:{dmg:26,r:4.2,cd:3.0}, brood:{type:'scuttler',n:2,cd:6} },
+  },
+  waves: [
+    { label:'FIRST CONTACT',   entries:[ {delay:0,type:'scuttler',gate:0,count:6,gap:1.4} ] },
+    { label:'SKIRMISH LINE',   entries:[ {delay:0,type:'scuttler',gate:0,count:8,gap:1.0}, {delay:5,type:'husk',gate:1,count:2,gap:3} ] },
+    { label:'WINGED OMEN',     entries:[ {delay:0,type:'wisp',gate:1,count:6,gap:1.5}, {delay:3,type:'scuttler',gate:0,count:6,gap:1.1} ] },
+    { label:'SPLIT DECISION',  entries:[ {delay:0,type:'splitter',gate:2,count:4,gap:2.6}, {delay:2,type:'scuttler',gate:0,count:8,gap:0.9} ] },
+    { label:'SIEGE BREAKERS',  entries:[ {delay:0,type:'bulwark',gate:0,count:2,gap:7}, {delay:3,type:'ravager',gate:0,count:3,gap:3.4}, {delay:6,type:'husk',gate:1,count:5,gap:2} ] },
+    { label:'THE HERALD',      entries:[ {delay:2,type:'herald',gate:1,count:1,gap:1}, {delay:0,type:'scuttler',gate:1,count:8,gap:1.2}, {delay:8,type:'husk',gate:2,count:4,gap:2.4} ] },
+    { label:'CROSSFIRE',       entries:[ {delay:0,type:'scuttler',gate:0,count:6,gap:0.9}, {delay:2,type:'scuttler',gate:1,count:6,gap:0.9}, {delay:4,type:'scuttler',gate:2,count:6,gap:0.9}, {delay:8,type:'wisp',gate:0,count:4,gap:1.6} ] },
+    { label:'TOXIC TIDE',      entries:[ {delay:0,type:'splitter',gate:2,count:5,gap:2.4}, {delay:4,type:'ravager',gate:1,count:4,gap:2.6}, {delay:6,type:'husk',gate:0,count:6,gap:1.8} ] },
+    { label:'IRON PROCESSION', entries:[ {delay:0,type:'bulwark',gate:0,count:3,gap:6}, {delay:5,type:'bulwark',gate:2,count:2,gap:7}, {delay:2,type:'wisp',gate:1,count:8,gap:1.3} ] },
+    { label:'SWARMFALL',       entries:[ {delay:0,type:'scuttler',gate:0,count:10,gap:0.7}, {delay:3,type:'scuttler',gate:1,count:10,gap:0.7}, {delay:6,type:'scuttler',gate:2,count:10,gap:0.7}, {delay:10,type:'splitter',gate:1,count:4,gap:2.2} ] },
+    { label:'WAR CHORUS',      entries:[ {delay:0,type:'ravager',gate:0,count:3,gap:2.4}, {delay:2,type:'ravager',gate:2,count:3,gap:2.4}, {delay:4,type:'husk',gate:1,count:8,gap:1.5}, {delay:8,type:'wisp',gate:0,count:8,gap:1.1} ] },
+    { label:'TWIN HERALDS',    entries:[ {delay:2,type:'herald',gate:0,count:1,gap:1}, {delay:22,type:'herald',gate:1,count:1,gap:1}, {delay:0,type:'husk',gate:2,count:6,gap:2.2}, {delay:10,type:'scuttler',gate:0,count:10,gap:0.9} ] },
+  ],
+
+  // ---- currencies ----
+  currencies: {
+    credits: { name:'CREDITS', css:'#ffc23d', desc:'Earned in-run from kills and waves. Spend on towers, repairs and Titan levels.' },
+    shards:  { name:'AETHER SHARDS', css:'#8b5cff', desc:'Persistent meta-currency. Earned every run, spent in the Upgrade Tree.' },
+  },
+  shards: { perKill: 0.03, perWave: 1, victory: 8, defeat: 3 },
+
+  // ---- Titan forms (the Core you defend) ----
+  titans: [
+    { key:'ember', name:'EMBER COLOSSUS', css:'#ff6a2b', color:0xff6a2b, crystal:'icosa', rings:2, coreHp:100,
+      desc:'Balanced bulwark. Erupts in a ring of flame that burns everything near the Core.',
+      ability:{ name:'FLAME NOVA', key:'ember', cd:26, dmg:60, radius:14, burn:{dps:8,dur:4} } },
+    { key:'aegis', name:'AEGIS WARDEN', css:'#3ae7ff', color:0x3ae7ff, crystal:'octa', rings:3, coreHp:140,
+      desc:'Fortress Titan. Projects a shield that absorbs Core damage and freezes the approach.',
+      ability:{ name:'BULWARK PULSE', key:'aegis', cd:30, shield:45, radius:16, slow:{mul:0.4,dur:5} } },
+    { key:'storm', name:'STORM HERALD', css:'#8b5cff', color:0x8b5cff, crystal:'tetra', rings:1, coreHp:85,
+      desc:'Glass-cannon Titan. Calls a tempest that chains massive damage through the strongest foes.',
+      ability:{ name:'TEMPEST STRIKE', key:'storm', cd:22, dmg:95, chains:6, falloff:0.8 } },
+  ],
+  titanUpgrades: [
+    { cost: 80,  hp: 1.20, dmg: 1.25, cd: 0.92 },
+    { cost: 140, hp: 1.20, dmg: 1.25, cd: 0.90 },
+    { cost: 220, hp: 1.25, dmg: 1.30, cd: 0.88 },
+    { cost: 320, hp: 1.25, dmg: 1.35, cd: 0.85 },
+  ],
+
+  // ---- persistent upgrade tree ----
+  metaTree: [
+    { key:'offense', name:'OFFENSE', css:'#ff6a2b', nodes:[
+      { id:'o1', name:'CALIBRATED ROUNDS', desc:'+12% carbine damage',      cost:3,  req:null, effect:{ playerDmg:1.12 } },
+      { id:'o2', name:'OVERCHARGE',        desc:'+15% tower damage',        cost:5,  req:'o1', effect:{ towerDmg:1.15 } },
+      { id:'o3', name:'DEADEYE',           desc:'+20% crit multiplier',     cost:8,  req:'o2', effect:{ critMul:1.20 } },
+      { id:'o4', name:'EXECUTIONER',       desc:'+25% damage to bosses',    cost:12, req:'o3', effect:{ bossDmg:1.25 } },
+    ]},
+    { key:'defense', name:'DEFENSE', css:'#3ae7ff', nodes:[
+      { id:'d1', name:'REINFORCED CORE',   desc:'+20 Core integrity',       cost:3,  req:null, effect:{ coreHp:20 } },
+      { id:'d2', name:'NANO WEAVE',        desc:'+25% health regen',        cost:5,  req:'d1', effect:{ regen:1.25 } },
+      { id:'d3', name:'KINETIC BOOTS',     desc:'-20% dash cooldown',       cost:8,  req:'d2', effect:{ dashCd:0.80 } },
+      { id:'d4', name:'AEGIS PLATING',     desc:'+30% tower HP',            cost:12, req:'d3', effect:{ towerHp:1.30 } },
+    ]},
+    { key:'economy', name:'ECONOMY', css:'#ffc23d', nodes:[
+      { id:'e1', name:'SEED CAPITAL',      desc:'+40 starting credits',     cost:3,  req:null, effect:{ startCredits:40 } },
+      { id:'e2', name:'SALVAGE OPTICS',    desc:'+15% kill bounty',         cost:5,  req:'e1', effect:{ bounty:1.15 } },
+      { id:'e3', name:'AETHER SIPHON',     desc:'+25% shards earned',       cost:8,  req:'e2', effect:{ shardGain:1.25 } },
+      { id:'e4', name:'COMPOUND INTEREST', desc:'+20 credits per wave',     cost:12, req:'e3', effect:{ waveBonus:20 } },
+    ]},
+  ],
+
+  // ---- maps ----
+  maps: [
+    { key:'crucible', name:'BASTION CRUCIBLE', css:'#3ae7ff', gatesN:3,
+      desc:'The original ring bastion. Three gates, open sightlines, elevated flank pads.',
+      palette:{ fog:0x0a0d1f, skyTop:[0.016,0.022,0.055], skyMid:[0.06,0.07,0.16], skyHor:[0.14,0.05,0.13], ember:[1,0.32,0.1], lane:0xff3d8e, accent:0x3ae7ff, floor:0x131a36 },
+      arena:{
+        radius:36,
+        gates:[ {x:0,z:-33,name:'NORTH GATE'}, {x:28.6,z:16.5,name:'EAST GATE'}, {x:-28.6,z:16.5,name:'WEST GATE'} ],
+        lanes:[
+          [ {x:0,z:-33},{x:2.5,z:-24},{x:-2,z:-15},{x:0,z:-6.2},{x:0,z:0} ],
+          [ {x:28.6,z:16.5},{x:19,z:13},{x:12,z:5},{x:4.6,z:2.1},{x:0,z:0} ],
+          [ {x:-28.6,z:16.5},{x:-19,z:13},{x:-12,z:5},{x:-4.6,z:2.1},{x:0,z:0} ],
+        ],
+        pads:[ {x:4.8,z:-26},{x:-5.2,z:-24},{x:4.6,z:-13},{x:-6.6,z:-12},{x:24.5,z:8.5},{x:16,z:17.5},{x:13.5,z:1.2},{x:8.2,z:9.2},
+               {x:-24.5,z:8.5},{x:-16,z:17.5},{x:-13.5,z:1.2},{x:-8.2,z:9.2},{x:8.4,z:-3.2},{x:-8.4,z:-3.2},
+               {x:23,z:-11,y:1.7},{x:-23,z:-11,y:1.7},{x:0,z:25.5,y:1.7} ],
+        platforms:[ {x:20,z:-13.5,w:6,d:5,h:1.7}, {x:-26,z:-13.5,w:6,d:5,h:1.7}, {x:-3,z:23,w:6,d:5,h:1.7} ],
+        ramps:[ {x:16.5,z:-11,w:3,d:3.5,h:1.7,dir:'x+'}, {x:-16.5,z:-11,w:3,d:3.5,h:1.7,dir:'x-'}, {x:0,z:19.5,w:3,d:3.5,h:1.7,dir:'z+'} ],
+        blocks:[ {x:9.2,z:-18.8,w:1.6,d:1.6,h:1.6}, {x:-10.8,z:-17.6,w:1.6,d:1.6,h:1.6}, {x:13.2,z:11.2,w:1.6,d:1.6,h:1.6},
+                 {x:-14.8,z:11.2,w:1.6,d:1.6,h:1.6}, {x:5.2,z:17.2,w:1.6,d:1.6,h:1.6}, {x:-6.8,z:17.2,w:1.6,d:1.6,h:1.6} ],
+      } },
+    { key:'causeway', name:'SUNKEN CAUSEWAY', css:'#a4ff3d', gatesN:4,
+      desc:'A flooded cross of four causeways. Four gates, long straight lanes, corner terraces.',
+      palette:{ fog:0x071a14, skyTop:[0.01,0.04,0.03], skyMid:[0.03,0.12,0.09], skyHor:[0.05,0.16,0.10], ember:[0.4,1,0.5], lane:0xa4ff3d, accent:0x5dff9d, floor:0x0f2018 },
+      arena:{
+        radius:38,
+        gates:[ {x:0,z:-35,name:'NORTH'}, {x:35,z:0,name:'EAST'}, {x:0,z:35,name:'SOUTH'}, {x:-35,z:0,name:'WEST'} ],
+        lanes:[
+          [ {x:0,z:-35},{x:0,z:-20},{x:0,z:-8},{x:0,z:0} ],
+          [ {x:35,z:0},{x:20,z:0},{x:8,z:0},{x:0,z:0} ],
+          [ {x:0,z:35},{x:0,z:20},{x:0,z:8},{x:0,z:0} ],
+          [ {x:-35,z:0},{x:-20,z:0},{x:-8,z:0},{x:0,z:0} ],
+        ],
+        pads:[ {x:4,z:-24},{x:-4,z:-24},{x:4,z:-12},{x:-4,z:-12},{x:24,z:4},{x:24,z:-4},{x:12,z:4},{x:12,z:-4},
+               {x:4,z:24},{x:-4,z:24},{x:4,z:12},{x:-4,z:12},{x:-24,z:4},{x:-24,z:-4},{x:-12,z:4},{x:-12,z:-4},
+               {x:21,z:21,y:1.7},{x:-21,z:21,y:1.7},{x:21,z:-21,y:1.7},{x:-21,z:-21,y:1.7} ],
+        platforms:[ {x:18,z:18,w:6,d:6,h:1.7}, {x:-24,z:18,w:6,d:6,h:1.7}, {x:18,z:-24,w:6,d:6,h:1.7}, {x:-24,z:-24,w:6,d:6,h:1.7} ],
+        ramps:[ {x:14.5,z:21,w:3,d:3.5,h:1.7,dir:'x+'}, {x:-14.5,z:21,w:3,d:3.5,h:1.7,dir:'x-'},
+                {x:14.5,z:-21,w:3,d:3.5,h:1.7,dir:'x+'}, {x:-14.5,z:-21,w:3,d:3.5,h:1.7,dir:'x-' } ],
+        blocks:[ {x:8,z:8,w:1.6,d:1.6,h:1.6}, {x:-9.6,z:8,w:1.6,d:1.6,h:1.6}, {x:8,z:-9.6,w:1.6,d:1.6,h:1.6}, {x:-9.6,z:-9.6,w:1.6,d:1.6,h:1.6} ],
+      } },
+    { key:'terminus', name:'SPIRE TERMINUS', css:'#8b5cff', gatesN:3,
+      desc:'A vertical spire approach. Tighter ring, stacked terraces, winding lanes under violet light.',
+      palette:{ fog:0x120a1f, skyTop:[0.03,0.016,0.06], skyMid:[0.09,0.05,0.16], skyHor:[0.16,0.07,0.14], ember:[0.7,0.4,1], lane:0x8b5cff, accent:0xffc23d, floor:0x171226 },
+      arena:{
+        radius:34,
+        gates:[ {x:0,z:-31,name:'NORTH'}, {x:26.8,z:15.5,name:'EAST'}, {x:-26.8,z:15.5,name:'WEST'} ],
+        lanes:[
+          [ {x:0,z:-31},{x:-3,z:-22},{x:3,z:-13},{x:0,z:-6},{x:0,z:0} ],
+          [ {x:26.8,z:15.5},{x:17,z:12},{x:11,z:4},{x:4.4,z:2},{x:0,z:0} ],
+          [ {x:-26.8,z:15.5},{x:-17,z:12},{x:-11,z:4},{x:-4.4,z:2},{x:0,z:0} ],
+        ],
+        pads:[ {x:5,z:-24},{x:-6,z:-22},{x:6,z:-11},{x:-6,z:-11},{x:22,z:8},{x:14,z:16},{x:12,z:1},{x:8,z:9},
+               {x:-22,z:8},{x:-14,z:16},{x:-12,z:1},{x:-8,z:9},{x:8,z:-3},{x:-8,z:-3},
+               {x:20,z:-10,y:1.7},{x:-20,z:-10,y:1.7},{x:0,z:23,y:1.7},{x:14,z:-19,y:3.2},{x:-14,z:-19,y:3.2} ],
+        platforms:[ {x:17,z:-12.5,w:6,d:5,h:1.7}, {x:-23,z:-12.5,w:6,d:5,h:1.7}, {x:-3,z:20.5,w:6,d:5,h:1.7},
+                    {x:11,z:-21.5,w:6,d:5,h:3.2}, {x:-17,z:-21.5,w:6,d:5,h:3.2} ],
+        ramps:[ {x:13.5,z:-10,w:3,d:3.5,h:1.7,dir:'x+'}, {x:-13.5,z:-10,w:3,d:3.5,h:1.7,dir:'x-'}, {x:0,z:17,w:3,d:3.5,h:1.7,dir:'z+'},
+                {x:14,z:-16.5,w:3,d:3,h:1.5,dir:'z-'}, {x:-14,z:-16.5,w:3,d:3,h:1.5,dir:'z-' } ],
+        blocks:[ {x:9,z:-16,w:1.6,d:1.6,h:1.6}, {x:-10.6,z:-15,w:1.6,d:1.6,h:1.6}, {x:12,z:10,w:1.6,d:1.6,h:1.6}, {x:-13.6,z:10,w:1.6,d:1.6,h:1.6} ],
+      } },
+  ],
+};
