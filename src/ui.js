@@ -49,7 +49,8 @@ const SETTINGS_SCHEMA = [
 ];
 export function createUI(settings, cb) {
   const ui = { overlay: 'title', prevOverlay: null, selectedLevel: 0, diff: 'veteran', progress: { shards: 0, nodes: {}, unlocked: 1, stars: {} },
-    focusables: [], focusIdx: 0, navRepeat: 0, goldShown: 0, lastPromptSig: '', hmT: 0, fpsN: 0, fpsT: 0, fpsV: 0, install: { standalone: false, canInstall: false, iconsReady: false, secured: false } };
+    focusables: [], focusIdx: 0, navRepeat: 0, goldShown: 0, lastPromptSig: '', hmT: 0, fpsN: 0, fpsT: 0, fpsV: 0,
+    install: { standalone: false, canInstall: false, ios: false, secured: false } };
   const hud = $('hud'), prompt = $('prompt'), ch = $('crosshair'), hm = $('hitmarker');
   const radar = $('radar').getContext('2d');
   const screens = { title: $('screen-title'), descent: $('screen-descent'), meta: $('screen-meta'), install: $('screen-install'), pause: $('screen-pause'), settings: $('screen-settings'), controls: $('screen-controls'), victory: $('screen-victory'), defeat: $('screen-defeat') };
@@ -57,7 +58,7 @@ export function createUI(settings, cb) {
   const diffRow = $('diff-row');
   for (const [key, d] of Object.entries(BAL.diff)) {
     const b = document.createElement('button'); b.className = 'diff-card' + (key === ui.diff ? ' sel' : ''); b.dataset.diff = key;
-    b.innerHTML = `<div class="dn">${d.label}</div><div class="dd">${d.desc}</div><div class="ds">HP ×${d.hp} · GOLD ×${d.bounty} · START ${d.start}g</div>`;
+    b.innerHTML = `<span class="mark" aria-hidden="true"></span><div class="dn">${d.label}</div><div class="dd">${d.desc}</div><div class="ds">HP ×${d.hp} · GOLD ×${d.bounty} · START ${d.start}g</div>`;
     b.addEventListener('click', () => { ui.diff = key; diffRow.querySelectorAll('.diff-card').forEach(c => c.classList.toggle('sel', c.dataset.diff === key)); cb.onUiSound('uiOk'); });
     diffRow.appendChild(b);
   }
@@ -82,7 +83,8 @@ export function createUI(settings, cb) {
   bind('install-btn', () => ui.open('install'));
   bind('descent-back', () => ui.open('title')); bind('launch-btn', () => cb.onLaunch());
   bind('meta-back', () => ui.open('title')); bind('install-back', () => ui.back());
-  bind('install-now', () => cb.onInstall()); bind('install-fix', () => cb.onRegenerateIcons());
+  bind('install-now', () => cb.onInstall()); bind('install-seed', () => cb.onSeedIcons());
+  bind('install-audit', () => cb.onReaudit());
   bind('resume-btn', () => cb.onResume()); bind('sound-btn', () => cb.onMute());
   bind('pause-settings', () => ui.open('settings')); bind('pause-controls', () => ui.open('controls'));
   bind('pause-restart', () => cb.onRestart()); bind('pause-quit', () => cb.onQuit());
@@ -90,24 +92,41 @@ export function createUI(settings, cb) {
   bind('controls-back', () => ui.back()); bind('v-next', () => cb.onNext()); bind('v-replay', () => cb.onRestart()); bind('v-quit', () => cb.onQuit());
   bind('d-retry', () => cb.onRestart()); bind('d-quit', () => cb.onQuit());
   bind('speed-btn', () => cb.onSpeed()); bind('menu-btn', () => cb.onMenu()); bind('mute-btn', () => cb.onMute());
+  ui.setBootDone = () => { const b = $('boot-status'); if (b) b.hidden = true; };
+  ui.setPreviewState = txt => T($('preview-state'), txt);
   ui.setProgress = p => { ui.progress = p; T($('shard-title'), p.shards); T($('shard-descent'), p.shards); ui.renderLevels(); ui.renderMeta(); };
   ui.setInstallState = st => {
     ui.install = st;
     const b = $('install-btn');
-    b.textContent = st.standalone ? 'INSTALLED' : st.canInstall ? 'INSTALL APP' : 'APP ICON';
+    b.textContent = st.standalone ? 'INSTALLED' : st.canInstall ? 'INSTALL APP' : 'INSTALL';
     b.classList.toggle('ready', st.canInstall);
     $('install-now').hidden = !st.canInstall;
-    T($('install-state'), st.standalone ? 'RUNNING AS AN INSTALLED APP' : st.canInstall ? 'READY TO INSTALL' : 'OPEN IN CHROME TO INSTALL');
-    T($('install-icons'), st.iconsReady ? 'SIGIL RASTERISED · 192 · 512 · MASKABLE' : 'SIGIL PENDING');
-    T($('install-sw'), st.secured ? 'OFFLINE CACHE SECURED' : 'CACHE PENDING');
-    $('install-preview').querySelectorAll('img').forEach(im => { if (st.preview) im.src = st.preview; });
+    $('install-ios').hidden = !st.ios;
+    T($('install-state'), st.standalone ? 'RUNNING AS AN INSTALLED APP' : st.canInstall ? 'CHROME OFFERS INSTALL' : st.ios ? 'USE SHARE → ADD TO HOME SCREEN' : 'OPEN THE MENU AND CHOOSE INSTALL APP');
+  };
+  ui.setInstallAudit = a => {
+    const row = (id, res) => {
+      const el = $(id); if (!el) return;
+      el.classList.toggle('ok', !!(res && res.ok)); el.classList.toggle('bad', !(res && res.ok));
+      el.querySelector('span').textContent = res ? res.why : 'CHECKING…';
+    };
+    row('a-manifest', a.manifest); row('a-192', a.i192); row('a-512', a.i512);
+    row('a-mask', a.mask); row('a-apple', a.apple);
+    const flag = (id, ok, txt) => { const el = $(id); el.classList.toggle('ok', ok); el.classList.toggle('bad', !ok); el.querySelector('span').textContent = txt; };
+    flag('a-worker', a.worker, a.worker ? 'CONTROLLING THIS PAGE' : 'RELOAD ONCE');
+    flag('a-secure', a.secure, a.secure ? 'HTTPS / LOCALHOST' : 'INSECURE ORIGIN');
+    flag('a-display', a.display === 'standalone', a.display.toUpperCase());
+    T($('install-verdict'), a.ready
+      ? (a.prompt ? 'EVERYTHING RESOLVES — INSTALL WITH THE BUTTON BELOW.' : 'FILES ARE ON THE SERVER. USE CHROME MENU → INSTALL APP.')
+      : 'THE PNG FILES ARE NOT ON THE SERVER YET. DOWNLOAD THEM FROM THE ICON FORGE AND COMMIT THEM AT THE REPO ROOT.');
+    $('install-forge').classList.toggle('primary', !a.ready);
   };
   ui.renderLevels = () => {
     const list = $('level-list'); list.innerHTML = '';
     BAL.levels.forEach((lv, i) => {
       const unlocked = i < ui.progress.unlocked, stars = ui.progress.stars[lv.key] || 0;
       const b = document.createElement('button'); b.className = 'level-card' + (i === ui.selectedLevel ? ' sel' : '') + (unlocked ? '' : ' locked'); b.style.setProperty('--lc', lv.css);
-      b.innerHTML = `<div class="lc-depth">${pad2(i + 1)}</div><div class="lc-body"><div class="lc-name">${lv.name}</div><div class="lc-desc">${lv.desc}</div><div class="lc-meta"><span>${lv.sub}</span><span>${lv.waves.length} WAVES</span><span>${lv.arena.gates.length} GATE${lv.arena.gates.length > 1 ? 'S' : ''}</span><span>◆ ${lv.shards}+</span></div></div>` + (unlocked ? `<div class="lc-stars">${'★'.repeat(stars)}<span style="color:#4a3c46">${'★'.repeat(3 - stars)}</span></div>` : `<div class="lc-lock">SEALED</div>`);
+      b.innerHTML = `<span class="mark" aria-hidden="true"></span><div class="lc-depth">${pad2(i + 1)}</div><div class="lc-body"><div class="lc-name">${lv.name}</div><div class="lc-desc">${lv.desc}</div><div class="lc-meta"><span>${lv.sub}</span><span>${lv.waves.length} WAVES</span><span>${lv.arena.gates.length} GATE${lv.arena.gates.length > 1 ? 'S' : ''}</span><span>◆ ${lv.shards}+</span></div></div>` + (unlocked ? `<div class="lc-stars">${'★'.repeat(stars)}<span style="color:#4a3c46">${'★'.repeat(3 - stars)}</span></div>` : `<div class="lc-lock">SEALED</div>`);
       b.addEventListener('click', () => { if (!unlocked) { cb.onUiSound('error'); return; } ui.selectedLevel = i; list.querySelectorAll('.level-card').forEach((c, j) => c.classList.toggle('sel', j === i)); cb.onPreview(i); cb.onUiSound('uiOk'); });
       list.appendChild(b);
     });
@@ -122,7 +141,7 @@ export function createUI(settings, cb) {
         const owned = !!ui.progress.nodes[n.id], reqOk = !n.req || ui.progress.nodes[n.req], afford = ui.progress.shards >= n.cost;
         const state = owned ? 'owned' : reqOk ? (afford ? 'avail' : 'poor') : 'locked';
         const node = document.createElement('button'); node.className = 'meta-node ' + state;
-        node.innerHTML = `<div class="mn-name">${n.name}</div><div class="mn-desc">${n.desc}</div><div class="mn-cost">${owned ? 'OWNED' : n.cost + ' ◆'}</div>`;
+        node.innerHTML = `<span class="mark" aria-hidden="true"></span><div class="mn-name">${n.name}</div><div class="mn-desc">${n.desc}</div><div class="mn-cost">${owned ? 'OWNED' : n.cost + ' ◆'}</div>`;
         if (i > 0) { const link = document.createElement('div'); link.className = 'meta-link' + (reqOk ? ' on' : ''); col.appendChild(link); }
         node.addEventListener('click', () => { if (state === 'avail') cb.onMetaBuy(n.id); else cb.onUiSound('error'); });
         col.appendChild(node);
@@ -137,10 +156,10 @@ export function createUI(settings, cb) {
     ui.overlay = name;
     if (name === 'meta') ui.renderMeta();
     if (name === 'descent') { ui.renderLevels(); cb.onPreview(ui.selectedLevel); }
-    if (name === 'install') ui.setInstallState(ui.install);
+    if (name === 'install') { ui.setInstallState(ui.install); cb.onReaudit(); }
     ui._collectFocus(); cb.onUiSound('uiOk');
   };
-  ui._collectFocus = () => { const scr = screens[ui.overlay]; ui.focusables = scr ? [...scr.querySelectorAll('button:not([hidden]),input,select,.diff-card,.level-card,.meta-node')].filter(el => !el.hidden && el.offsetParent !== null) : []; ui.focusIdx = 0; ui._focus(); };
+  ui._collectFocus = () => { const scr = screens[ui.overlay]; ui.focusables = scr ? [...scr.querySelectorAll('button:not([hidden]),a.btn,input,select,.diff-card,.level-card,.meta-node')].filter(el => !el.hidden && el.offsetParent !== null) : []; ui.focusIdx = 0; ui._focus(); };
   ui.closeOverlay = () => { for (const el of Object.values(screens)) el.hidden = true; ui.overlay = null; ui.prevOverlay = null; document.querySelectorAll('.focus').forEach(el => el.classList.remove('focus')); };
   ui.back = () => { if (ui.overlay === 'settings' || ui.overlay === 'controls' || ui.overlay === 'install') ui.open(ui.prevOverlay || 'title'); else if (ui.overlay === 'pause') cb.onResume(); else if (ui.overlay === 'descent' || ui.overlay === 'meta') ui.open('title'); };
   ui.openTitle = () => { ui.prevOverlay = null; ui.open('title'); hud.hidden = true; $('touch').classList.remove('on'); };
@@ -159,7 +178,6 @@ export function createUI(settings, cb) {
   };
   ui.setDevice = d => { document.body.classList.toggle('dev-pad', d === 'pad'); document.body.classList.toggle('dev-kb', d !== 'pad'); };
   ui.setPadConnected = on => { document.body.classList.toggle('pad-on', on); T($('pad-status-title'), on ? 'GAMEPAD BOUND — ON-SCREEN BUTTONS HIDDEN' : 'GAMEPAD: PRESS ANY BUTTON TO BIND'); $('pad-status-title').style.color = on ? 'var(--ok)' : ''; };
-  ui.offlineReady = () => { $('offline-badge').hidden = false; };
   ui.setSpeedLabel = s => T($('speed-btn'), '×' + s);
   ui.setMuted = m => { $('mute-on').style.display = m ? 'none' : ''; $('mute-off').style.display = m ? '' : 'none'; $('mute-btn').style.color = m ? 'var(--red)' : ''; T($('sound-btn'), 'SOUND: ' + (m ? 'OFF' : 'ON')); };
   ui.fatal = msg => { for (const el of Object.values(screens)) el.hidden = true; hud.hidden = true; $('fatal').hidden = false; T($('fatal-msg'), msg); ui.overlay = 'fatal'; };
@@ -201,9 +219,11 @@ export function createUI(settings, cb) {
     }
   };
   ui.drawRadar = sim => {
-    const g = radar, S = 132, c = S / 2, A = sim.level.arena, k = 58 / Math.max(A.w, A.d);
+    const g = radar, S = 124, c = S / 2, A = sim.level.arena, k = 54 / Math.max(A.w, A.d);
     g.clearRect(0, 0, S, S);
     g.strokeStyle = 'rgba(255,179,71,.32)'; g.lineWidth = 1; g.strokeRect(c - A.w * k, c - A.d * k, A.w * 2 * k, A.d * 2 * k);
+    g.fillStyle = 'rgba(160,140,120,.34)';
+    for (const s of (sim.solids || [])) { g.beginPath(); g.arc(c + s.x * k, c + s.z * k, Math.max(1.1, s.r * k), 0, TAU2); g.fill(); }
     g.strokeStyle = 'rgba(210,140,255,.3)'; g.lineWidth = 3;
     for (const lane of A.lanes) { g.beginPath(); lane.forEach((p, i) => { const x = c + p.x * k, y = c + p.z * k; i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); }
     for (const pad of sim.pads) { const x = c + pad.x * k, y = c + pad.z * k; g.fillStyle = pad.tower ? BAL.defenders[pad.tower.kind].css : 'rgba(255,179,71,.34)'; if (pad.tower) g.fillRect(x - 2.5, y - 2.5, 5, 5); else { g.beginPath(); g.arc(x, y, 1.6, 0, TAU2); g.fill(); } }
@@ -212,10 +232,10 @@ export function createUI(settings, cb) {
     g.fillStyle = sim.level.css; g.beginPath(); g.arc(cx, cy, 4, 0, TAU2); g.fill();
     g.strokeStyle = sim.level.css; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, 7, -Math.PI / 2, -Math.PI / 2 + TAU2 * (sim.core.hp / sim.core.max)); g.stroke();
     for (const e of sim.enemies) { const x = c + e.x * k, y = c + e.z * k; g.fillStyle = e.def.boss ? '#ff5a4a' : '#d08aff'; g.beginPath(); g.arc(x, y, e.def.boss ? 4 : 2, 0, TAU2); g.fill(); }
-    if (sim.focusId >= 0) { const t = sim.towers.find(x => x.id === sim.focusId); if (t) { const x = c + t.x * k, y = c + t.z * k; g.strokeStyle = '#ffc23d'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, 6, 0, TAU2); g.stroke(); } }
+    if (sim.focusId >= 0) { const t = sim.towers.find(x => x.id === sim.focusId); if (t) { const x = c + t.x * k, y = c + t.z * k; g.strokeStyle = '#8fe08a'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, 6, 0, TAU2); g.stroke(); } }
     const p = sim.player, px = c + p.x * k, py = c + p.z * k;
     g.save(); g.translate(px, py); g.rotate(-p.yaw);
-    g.fillStyle = 'rgba(246,236,216,.16)'; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 15, -Math.PI / 2 - .5, -Math.PI / 2 + .5); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(246,236,216,.16)'; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 14, -Math.PI / 2 - .5, -Math.PI / 2 + .5); g.closePath(); g.fill();
     g.fillStyle = '#f6ecd8'; g.beginPath(); g.moveTo(0, -5); g.lineTo(3.5, 4); g.lineTo(-3.5, 4); g.closePath(); g.fill(); g.restore();
   };
   ui.update = (sim, input, dt, mode) => {
