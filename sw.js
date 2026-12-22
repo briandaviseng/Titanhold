@@ -1,10 +1,48 @@
-// Titanhold service worker. Network-first: whenever you are online the newest files are used and the
-// cache is refreshed; the cache is only the offline fallback. Re-uploading files needs no version bump.
-const CACHE='titanhold',CORE=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
-self.addEventListener('install',e=>{self.skipWaiting();
-e.waitUntil(caches.open(CACHE).then(c=>Promise.all(CORE.map(f=>fetch(f,{cache:'reload'}).then(r=>r.ok&&c.put(f,r)).catch(()=>{})))))});
-self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==CACHE).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
-self.addEventListener('message',e=>{if(e.data&&e.data.type==='SKIP_WAITING')self.skipWaiting()});
-self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET'||new URL(r.url).origin!==location.origin)return;
-e.respondWith(fetch(r.url,{cache:'no-cache'}).then(n=>{if(n.ok){const c=n.clone();caches.open(CACHE).then(x=>x.put(r,c))}return n})
-.catch(()=>caches.match(r,{ignoreSearch:true}).then(m=>m||(r.mode==='navigate'?caches.match('index.html'):Response.error()))))});
+/* TITANHOLD service worker — precache shell, runtime-cache engine & fonts. */
+const VERSION = 'titanhold-v2.0.1';
+const SHELL = [
+  './', './index.html', './manifest.webmanifest',
+  './icon-192.png', './icon-512.png', './icons/icon.svg',
+  './src/main.js', './src/balance.js', './src/sim.js', './src/input.js',
+  './src/gfx.js', './src/ui.js', './src/audio.js',
+];
+const RUNTIME_HOSTS = ['cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
+
+self.addEventListener('install', e => {
+  e.waitUntil((async () => {
+    const cache = await caches.open(VERSION);
+    await Promise.allSettled(SHELL.map(u => cache.add(u)));
+    self.skipWaiting();
+  })());
+});
+self.addEventListener('activate', e => {
+  e.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k)));
+    await self.clients.claim();
+  })());
+});
+self.addEventListener('fetch', e => {
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  const sameOrigin = url.origin === self.location.origin;
+  const runtime = RUNTIME_HOSTS.includes(url.hostname);
+  if (!sameOrigin && !runtime) return;
+  if (req.mode === 'navigate') {
+    e.respondWith((async () => {
+      const cache = await caches.open(VERSION);
+      try { const fresh = await fetch(req); cache.put('./index.html', fresh.clone()); return fresh; }
+      catch (_) { return (await cache.match('./index.html')) || (await cache.match('./')) || Response.error(); }
+    })());
+    return;
+  }
+  e.respondWith((async () => {
+    const cache = await caches.open(VERSION);
+    const hit = await cache.match(req);
+    const net = fetch(req).then(res => { if (res && (res.ok || res.type === 'opaque')) cache.put(req, res.clone()); return res; }).catch(() => null);
+    if (hit) { e.waitUntil?.(net); return hit; }
+    const res = await net;
+    return res || Response.error();
+  })());
+});
