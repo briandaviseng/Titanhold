@@ -1,6 +1,8 @@
 // TITANHOLD — dungeon/lair data. Pure balance, no rendering imports.
+// Defender silhouettes follow the original pixel towers: three spires,
+// floating gem crown, dotted rune ring; tier 2 adds crown, tier 3 adds height + buttresses.
 export const BAL = {
-  version:'3.0.0',
+  version:'3.1.0',
   diff:{
     recruit:{label:'RECRUIT',desc:'Gentler swarms, richer gold.',hp:.8,bounty:1.2,start:220},
     veteran:{label:'VETERAN',desc:'The intended delve.',hp:1,bounty:1,start:180},
@@ -14,15 +16,18 @@ export const BAL = {
   weapons:[
     {key:'runecross',name:'RUNECROSS',unlock:0,kind:'bolt',color:0xffc23d,css:'#ffc23d',dmg:26,crit:2,rps:3.4,mag:8,reload:1.15,range:140,spread:.006,bloom:.006,bloomMax:.03,decay:.12,desc:'Runed crossbow. Heavy bolts, true aim.'},
     {key:'emberlock',name:'EMBERLOCK',unlock:2,kind:'ember',color:0xff5a26,css:'#ff5a26',dmg:38,crit:1.8,rps:2.1,mag:5,reload:1.5,range:110,spread:.012,bloom:.008,bloomMax:.035,decay:.12,splash:1.7,burn:{dps:5,dur:2.5},desc:'Hand-cannon. Splash embers and burn.'},
-    {key:'stormcaller',name:'STORMCALLER',unlock:4,kind:'storm',color:0x9fb8ff,css:'#9fb8ff',dmg:15,crit:1.6,rps:5.2,mag:14,reload:1.3,range:120,spread:.008,bloom:.005,bloomMax:.03,decay:.12,chain:2,chainRange:6,falloff:.7,pierce:true,desc:'Arc wand. Lightning leaps, pierces armor.'},
+    {key:'stormcaller',name:'STORMCALLER',unlock:4,kind:'storm',color:0xffd23d,css:'#ffd23d',dmg:15,crit:1.6,rps:5.2,mag:14,reload:1.3,range:120,spread:.008,bloom:.005,bloomMax:.03,decay:.12,chain:2,chainRange:6,falloff:.7,pierce:true,desc:'Arc wand. Lightning leaps, pierces armor.'},
   ],
   defenderOrder:['hydra','golem','wyvern'],
   defenders:{
-    hydra:{name:'STORM HYDRA',element:'Lightning',css:'#9fb8ff',color:0x8f7fff,cost:90,hp:140,range:11,rate:1,dmg:16,chain:3,chainRange:6.5,falloff:.75,stun:.15,air:true,desc:'Serpent heads lash chain lightning. Grows a head each tier.',
+    hydra:{name:'STORM HYDRA',element:'Lightning',css:'#ffd23d',color:0xffd23d,cost:90,hp:140,range:11,rate:1,dmg:16,chain:3,chainRange:6.5,falloff:.75,stun:.15,air:true,
+      desc:'Three gold lightning rods lash chain lightning. A gem crown gathers each tier.',
       levels:[{cost:55},{cost:75},{cost:100},{cost:140,chain:1},{cost:185},{cost:240},{cost:310,chain:1},{cost:400}]},
-    golem:{name:'GLACIAL GOLEM',element:'Ice',css:'#7fd4ff',color:0x7fd4ff,cost:80,hp:180,range:7.5,rate:.6,dmg:6,slow:{mul:.55,dur:2.4},air:true,desc:'Frost pulses chill all nearby. Bulk and slow deepen per tier.',
+    golem:{name:'GLACIAL GOLEM',element:'Ice',css:'#7fd4ff',color:0x7fd4ff,cost:80,hp:180,range:7.5,rate:.6,dmg:6,slow:{mul:.55,dur:2.4},air:true,
+      desc:'A frost castle with battlements. Chill pulses slow all nearby; spires rise each tier.',
       levels:[{cost:50},{cost:70},{cost:95},{cost:130,slowMul:.85},{cost:175},{cost:230},{cost:300,slowMul:.85},{cost:390}]},
-    wyvern:{name:'MAGMA WYVERN',element:'Fire',css:'#ff5a26',color:0xff5a26,cost:110,hp:150,range:15,minRange:4,rate:.5,dmg:30,splash:3.2,burn:{dps:6,dur:3},air:false,shellSpeed:14,desc:'Lava bombs splash and burn. Ground only. Wings spread per tier.',
+    wyvern:{name:'MAGMA WYVERN',element:'Fire',css:'#ff5a26',color:0xff5a26,cost:110,hp:150,range:15,minRange:4,rate:.5,dmg:30,splash:3.2,burn:{dps:6,dur:3},air:false,shellSpeed:14,
+      desc:'Obsidian wyvern with spread wings and three magma spires. Lava bombs splash and burn. Ground only.',
       levels:[{cost:65},{cost:90},{cost:120},{cost:160,splash:1.15},{cost:210},{cost:270},{cost:350,splash:1.15},{cost:450}]},
   },
   enemies:{
@@ -209,4 +214,4 @@ export const BAL = {
         {label:'THE DEEPEST DARK',e:[{d:0,t:'granite',g:0,n:4,gap:4},{d:2,t:'granite',g:1,n:4,gap:4},{d:4,t:'granite',g:2,n:4,gap:4},{d:8,t:'imp',g:0,n:10,gap:1},{d:11,t:'slime',g:1,n:10,gap:1.2}]},
         {label:'TWIN TYRANTS',e:[{d:2,t:'tyrant',g:0,n:1,gap:1},{d:20,t:'tyrant',g:1,n:1,gap:1},{d:0,t:'ghoul',g:2,n:10,gap:1},{d:8,t:'bat',g:0,n:12,gap:.6},{d:14,t:'imp',g:1,n:8,gap:1.2}]}]},
   ],
-}
+};
