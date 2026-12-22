@@ -1,4 +1,4 @@
-// TITANHOLD — HUD, descent, rune tree, minimap, screens, gamepad nav.
+// TITANHOLD — HUD, descent, rune tree, minimap (rect halls), screens, nav.
 import { BAL } from './balance.js';
 import { tierOf, lvInTier } from './sim.js';
 const $=id=>document.getElementById(id);
@@ -9,9 +9,9 @@ const pad2=n=>String(n).padStart(2,'0');
 const fmtTime=t=>`${Math.floor(t/60)}:${pad2(Math.floor(t%60))}`;
 const TAU2=Math.PI*2;
 const DEF_ICONS={
-  hydra:'<svg viewBox="0 0 24 24"><path d="M8 21V8M12 21V5M16 21V8"/><circle cx="8" cy="6" r="1.4"/><circle cx="12" cy="3" r="1.4"/><circle cx="16" cy="6" r="1.4"/><path d="M5 21h14"/><path d="M9 3l1 1M15 3l-1 1"/></svg>',
-  golem:'<svg viewBox="0 0 24 24"><path d="M7 21v-8h10v8M7 13V9h2V7h2v2h2V7h2v2h2v4"/><path d="M10 21v-4h4v4M12 3v2M9 4l1 1M15 4l-1 1"/></svg>',
-  wyvern:'<svg viewBox="0 0 24 24"><path d="M9 21V7M12 21V4M15 21V7"/><circle cx="9" cy="5.5" r="1.2"/><circle cx="12" cy="2.5" r="1.2"/><circle cx="15" cy="5.5" r="1.2"/><path d="M9 12L3 9l3 4M15 12l6-3-3 4M5 21h14"/></svg>',
+  hydra:'<svg viewBox="0 0 24 24"><path d="M8 21c0-4-2-5-2-8 0-2 1-3 2-4M12 21c0-5 0-7 0-10M16 21c0-4 2-5 2-8 0-2-1-3-2-4"/><circle cx="8" cy="7" r="1.6"/><circle cx="12" cy="9" r="1.6"/><circle cx="16" cy="7" r="1.6"/><path d="M6 21h12"/></svg>',
+  golem:'<svg viewBox="0 0 24 24"><path d="M8 21v-5H6v-5l2-2h8l2 2v5h-2v5"/><circle cx="12" cy="6" r="2.4"/><path d="M9 13h6M12 3v1M8 4l1 1M16 4l-1 1"/></svg>',
+  wyvern:'<svg viewBox="0 0 24 24"><path d="M12 13c-2 0-3 1.5-3 3.5S10 21 12 21s3-2.5 3-4.5-1-3.5-3-3.5z"/><path d="M9 14L3 8l4 1 2-4 3 5 3-5 2 4 4-1-6 6"/><path d="M12 16v3"/></svg>',
 };
 const CONTROLS=[
   ['Move','LS','WASD'],['Look / Aim','RS','MOUSE'],['Fire','RT','LMB'],['Aim down sights','LT','RMB'],
@@ -93,7 +93,7 @@ export function createUI(settings,cb){
     BAL.levels.forEach((lv,i)=>{const unlocked=i<ui.progress.unlocked;const stars=ui.progress.stars[lv.key]||0;
       const b=document.createElement('button');b.className='level-card'+(i===ui.selectedLevel?' sel':'')+(unlocked?'':' locked');
       b.style.setProperty('--lc',lv.css);
-      b.innerHTML=`<div class="lc-depth">${pad2(i+1)}</div><div class="lc-body"><div class="lc-name">${lv.name}</div><div class="lc-desc">${lv.desc}</div><div class="lc-meta"><span>${lv.sub}</span><span>${lv.waves.length} WAVES</span><span>◆ ${lv.shards}+</span></div></div>`+
+      b.innerHTML=`<div class="lc-depth">${pad2(i+1)}</div><div class="lc-body"><div class="lc-name">${lv.name}</div><div class="lc-desc">${lv.desc}</div><div class="lc-meta"><span>${lv.sub}</span><span>${lv.waves.length} WAVES</span><span>${lv.arena.gates.length} GATE${lv.arena.gates.length>1?'S':''}</span><span>◆ ${lv.shards}+</span></div></div>`+
         (unlocked?`<div class="lc-stars">${'★'.repeat(stars)}<span style="color:#3a2c40">${'★'.repeat(3-stars)}</span></div>`:`<div class="lc-lock">SEALED</div>`);
       b.addEventListener('click',()=>{if(!unlocked){cb.onUiSound('error');return;}ui.selectedLevel=i;list.querySelectorAll('.level-card').forEach((c,j)=>c.classList.toggle('sel',j===i));cb.onPreview(i);cb.onUiSound('uiOk');});
       list.appendChild(b);});
@@ -184,20 +184,21 @@ export function createUI(settings,cb){
     case 'buildMode':ui.toast(e.on?'BUILD MODE — AIM TO SNAP':'COMBAT MODE','info');break;
     case 'weaponSwitch':ui.toast(BAL.weapons[e.idx].name+' DRAWN','info');break;
     case 'metaBuy':ui.toast('RUNE INSCRIBED','success');break;}};
-  ui.drawRadar=sim=>{const g=radar,S=140,c=S/2,k=62/sim.level.arena.radius;
+  ui.drawRadar=sim=>{const g=radar,S=140,c=S/2;const A=sim.level.arena;const k=62/Math.max(A.w,A.d);
     g.clearRect(0,0,S,S);
-    g.strokeStyle='rgba(255,179,71,.3)';g.lineWidth=1;g.beginPath();g.arc(c,c,62,0,TAU2);g.stroke();
-    g.strokeStyle='rgba(255,179,71,.1)';g.beginPath();g.arc(c,c,34,0,TAU2);g.stroke();
+    g.strokeStyle='rgba(255,179,71,.3)';g.lineWidth=1;
+    g.strokeRect(c-A.w*k,c-A.d*k,A.w*2*k,A.d*2*k);
     g.strokeStyle='rgba(200,107,255,.25)';g.lineWidth=3;
-    for(const lane of sim.level.arena.lanes){g.beginPath();lane.forEach((p,i)=>{const x=c+p.x*k,y=c+p.z*k;i?g.lineTo(x,y):g.moveTo(x,y);});g.stroke();}
+    for(const lane of A.lanes){g.beginPath();lane.forEach((p,i)=>{const x=c+p.x*k,y=c+p.z*k;i?g.lineTo(x,y):g.moveTo(x,y);});g.stroke();}
     for(const pad of sim.pads){const x=c+pad.x*k,y=c+pad.z*k;
       g.fillStyle=pad.tower?BAL.defenders[pad.tower.kind].css:'rgba(255,179,71,.3)';
       if(pad.tower)g.fillRect(x-2.5,y-2.5,5,5);else{g.beginPath();g.arc(x,y,1.6,0,TAU2);g.fill();}}
-    sim.level.arena.gates.forEach((gt,i)=>{const x=c+gt.x*k,y=c+gt.z*k;
+    A.gates.forEach((gt,i)=>{const x=c+gt.x*k,y=c+gt.z*k;
       g.fillStyle=sim.gatesActive[i]&&sim.state==='combat'?'#c86bff':'rgba(200,107,255,.4)';
       g.beginPath();g.moveTo(x,y-4);g.lineTo(x+4,y+3);g.lineTo(x-4,y+3);g.closePath();g.fill();});
-    g.fillStyle=sim.level.css;g.beginPath();g.arc(c,c,4,0,TAU2);g.fill();
-    g.strokeStyle=sim.level.css;g.lineWidth=2;g.beginPath();g.arc(c,c,7,-Math.PI/2,-Math.PI/2+TAU2*(sim.core.hp/sim.core.max));g.stroke();
+    const C=sim.corePos;const cx=c+C.x*k,cy=c+C.z*k;
+    g.fillStyle=sim.level.css;g.beginPath();g.arc(cx,cy,4,0,TAU2);g.fill();
+    g.strokeStyle=sim.level.css;g.lineWidth=2;g.beginPath();g.arc(cx,cy,7,-Math.PI/2,-Math.PI/2+TAU2*(sim.core.hp/sim.core.max));g.stroke();
     for(const e of sim.enemies){const x=c+e.x*k,y=c+e.z*k;g.fillStyle=e.def.boss?'#ff4444':'#c86bff';
       g.beginPath();g.arc(x,y,e.def.boss?4:2,0,TAU2);g.fill();}
     const p=sim.player,px=c+p.x*k,py=c+p.z*k;
