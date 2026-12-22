@@ -1,4 +1,4 @@
-// TITANHOLD — HUD, descent, rune tree, screens, gamepad nav. Decluttered.
+// TITANHOLD — HUD, descent, rune tree, minimap, screens, gamepad nav.
 import { BAL } from './balance.js';
 import { tierOf, lvInTier } from './sim.js';
 const $=id=>document.getElementById(id);
@@ -7,14 +7,16 @@ const W=(el,v)=>{if(!el)return;const s=(v*100).toFixed(1)+'%';if(el.__w!==s){el.
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const pad2=n=>String(n).padStart(2,'0');
 const fmtTime=t=>`${Math.floor(t/60)}:${pad2(Math.floor(t%60))}`;
+const TAU2=Math.PI*2;
 const DEF_ICONS={
-  hydra:'<svg viewBox="0 0 24 24"><path d="M12 21c-3 0-5-2-5-5 0-2 1-3 1-5M12 21c3 0 5-2 5-5 0-2-1-3-1-5M12 21V11"/><path d="M8 11c-1-2-1-4 1-6M16 11c1-2 1-4-1-6M12 11c0-3 0-5 0-8"/><circle cx="9" cy="4" r="1.4"/><circle cx="15" cy="4" r="1.4"/><circle cx="12" cy="2.5" r="1.4"/></svg>',
-  golem:'<svg viewBox="0 0 24 24"><path d="M8 21h8M9 21v-4H7v-6l2-2h6l2 2v6h-2v4"/><path d="M10 9V6h4v3M12 2v2M8 4l1.5 1.5M16 4l-1.5 1.5"/><path d="M10 13h4"/></svg>',
-  wyvern:'<svg viewBox="0 0 24 24"><path d="M12 13c-2 0-3 1.5-3 3.5S10 21 12 21s3-2.5 3-4.5-1-3.5-3-3.5z"/><path d="M9 14L3 8l4 1 2-4 3 5 3-5 2 4 4-1-6 6"/><path d="M12 16v3"/></svg>',
+  hydra:'<svg viewBox="0 0 24 24"><path d="M8 21V8M12 21V5M16 21V8"/><circle cx="8" cy="6" r="1.4"/><circle cx="12" cy="3" r="1.4"/><circle cx="16" cy="6" r="1.4"/><path d="M5 21h14"/><path d="M9 3l1 1M15 3l-1 1"/></svg>',
+  golem:'<svg viewBox="0 0 24 24"><path d="M7 21v-8h10v8M7 13V9h2V7h2v2h2V7h2v2h2v4"/><path d="M10 21v-4h4v4M12 3v2M9 4l1 1M15 4l-1 1"/></svg>',
+  wyvern:'<svg viewBox="0 0 24 24"><path d="M9 21V7M12 21V4M15 21V7"/><circle cx="9" cy="5.5" r="1.2"/><circle cx="12" cy="2.5" r="1.2"/><circle cx="15" cy="5.5" r="1.2"/><path d="M9 12L3 9l3 4M15 12l6-3-3 4M5 21h14"/></svg>',
 };
 const CONTROLS=[
   ['Move','LS','WASD'],['Look / Aim','RS','MOUSE'],['Fire','RT','LMB'],['Aim down sights','LT','RMB'],
-  ['Reload · Upgrade defender','X','R / X'],['Jump','A','SPACE'],['Sprint (hold)','L3','SHIFT'],['Dash (i-frames)','B','C'],
+  ['Reload · Upgrade aimed defender','X','R / X'],['Quick-upgrade (mid-wave ok)','LB+RB','U'],
+  ['Jump','A','SPACE'],['Sprint (hold)','L3','SHIFT'],['Dash (i-frames)','B','C'],
   ['Swap weapon','R3','1–3'],['Build mode','D-UP','B'],['Cycle defender','LB / RB','Q / E / WHEEL'],['Place defender','Y · RT in build','F'],
   ['Repair defender','D-LEFT','G'],['Salvage (hold)','D-RIGHT','V hold'],['Send wave early','D-DOWN','N'],
   ['Game speed','SELECT','P'],['Controls','—','TAB / H'],['Pause / Menu','START','ESC'],['Mute','—','M'],
@@ -31,6 +33,7 @@ const SETTINGS_SCHEMA=[
   {g:'VIDEO'},
   {key:'fov',label:'Field of view',type:'range',min:65,max:100,step:1,fmt:v=>v+'°'},
   {key:'quality',label:'Quality',type:'select',options:[['low','LOW · NO BLOOM'],['medium','MEDIUM'],['high','HIGH']]},
+  {key:'minimap',label:'Minimap',type:'toggle'},
   {key:'showFps',label:'Show FPS',type:'toggle'},
   {g:'AUDIO'},
   {key:'master',label:'Master volume',type:'range',min:0,max:1,step:.05,fmt:v=>Math.round(v*100)+'%'},
@@ -41,26 +44,23 @@ export function createUI(settings,cb){
   const ui={overlay:'title',prevOverlay:null,selectedLevel:0,diff:'veteran',progress:{shards:0,nodes:{},unlocked:1,stars:{}},
     focusables:[],focusIdx:0,navRepeat:0,goldShown:0,lastPromptSig:'',hmT:0,fpsN:0,fpsT:0,fpsV:0};
   const hud=$('hud'),prompt=$('prompt'),ch=$('crosshair'),hm=$('hitmarker');
+  const radar=$('radar').getContext('2d');
   const screens={title:$('screen-title'),descent:$('screen-descent'),meta:$('screen-meta'),pause:$('screen-pause'),settings:$('screen-settings'),controls:$('screen-controls'),victory:$('screen-victory'),defeat:$('screen-defeat')};
   const coarse=matchMedia('(pointer:coarse)').matches;
-  // difficulty
   const diffRow=$('diff-row');
   for(const[key,d]of Object.entries(BAL.diff)){const b=document.createElement('button');
     b.className='diff-card'+(key===ui.diff?' sel':'');b.dataset.diff=key;
     b.innerHTML=`<div class="dn">${d.label}</div><div class="dd">${d.desc}</div><div class="ds">HP ×${d.hp} · GOLD ×${d.bounty} · START ${d.start}g</div>`;
     b.addEventListener('click',()=>{ui.diff=key;diffRow.querySelectorAll('.diff-card').forEach(c=>c.classList.toggle('sel',c.dataset.diff===key));cb.onUiSound('uiOk');});
     diffRow.appendChild(b);}
-  // defender strip
   const strip=$('def-strip');
   const defCards=BAL.defenderOrder.map((kind,i)=>{const d=BAL.defenders[kind];const c=document.createElement('div');
     c.className='def-card';c.style.setProperty('--dc',d.css);c.title=`${d.name} — ${d.desc}`;
     c.innerHTML=`${DEF_ICONS[kind]}<div class="nm">${d.name.split(' ')[1]||d.name}</div><div class="cs">${d.cost}g</div>`;
     c.addEventListener('click',()=>cb.onDefSelect(i));strip.appendChild(c);return c;});
-  // weapon pips
   const pips=$('weapon-pips');const pipEls=BAL.weapons.map(()=>{const i=document.createElement('i');pips.appendChild(i);return i;});
   $('controls-body').innerHTML='<div class="h">GAMEPAD · STANDARD</div><div class="h">KEYBOARD & MOUSE</div>'+
     CONTROLS.map(([l,g,k])=>`<div class="ctl-row"><span>${l}</span><span class="keys"><span class="g">${g}</span></span></div><div class="ctl-row"><span>${l}</span><span class="keys"><span class="g">${k}</span></span></div>`).join('');
-  // settings
   const setBody=$('settings-body');const setControls={};
   for(const row of SETTINGS_SCHEMA){if(row.g){const h=document.createElement('div');h.className='set-group';h.textContent=row.g;setBody.appendChild(h);continue;}
     const r=document.createElement('div');r.className='set-row';const lab=document.createElement('span');lab.textContent=row.label;r.appendChild(lab);
@@ -180,10 +180,30 @@ export function createUI(settings,cb){
     case 'playerHit':{const f=$('dmg-flash');f.classList.add('on');setTimeout(()=>f.classList.remove('on'),90);break;}
     case 'fell':ui.toast('THE VOID BITES · −25','error');break;
     case 'respawn':ui.toast(`RISEN · PURSE TAX −${e.penalty}g`,'warn');break;
-    case 'prepStart':if(e.first)ui.banner('PREPARE','FORTIFY THE DEPTH','BUILD ON STONE PADS · SEND EARLY FOR GOLD');break;
+    case 'prepStart':if(e.first)ui.banner('PREPARE','FORTIFY THE DEPTH','BUILD ON STONE PADS · UPGRADE ANY TIME, EVEN MID-WAVE');break;
     case 'buildMode':ui.toast(e.on?'BUILD MODE — AIM TO SNAP':'COMBAT MODE','info');break;
     case 'weaponSwitch':ui.toast(BAL.weapons[e.idx].name+' DRAWN','info');break;
     case 'metaBuy':ui.toast('RUNE INSCRIBED','success');break;}};
+  ui.drawRadar=sim=>{const g=radar,S=140,c=S/2,k=62/sim.level.arena.radius;
+    g.clearRect(0,0,S,S);
+    g.strokeStyle='rgba(255,179,71,.3)';g.lineWidth=1;g.beginPath();g.arc(c,c,62,0,TAU2);g.stroke();
+    g.strokeStyle='rgba(255,179,71,.1)';g.beginPath();g.arc(c,c,34,0,TAU2);g.stroke();
+    g.strokeStyle='rgba(200,107,255,.25)';g.lineWidth=3;
+    for(const lane of sim.level.arena.lanes){g.beginPath();lane.forEach((p,i)=>{const x=c+p.x*k,y=c+p.z*k;i?g.lineTo(x,y):g.moveTo(x,y);});g.stroke();}
+    for(const pad of sim.pads){const x=c+pad.x*k,y=c+pad.z*k;
+      g.fillStyle=pad.tower?BAL.defenders[pad.tower.kind].css:'rgba(255,179,71,.3)';
+      if(pad.tower)g.fillRect(x-2.5,y-2.5,5,5);else{g.beginPath();g.arc(x,y,1.6,0,TAU2);g.fill();}}
+    sim.level.arena.gates.forEach((gt,i)=>{const x=c+gt.x*k,y=c+gt.z*k;
+      g.fillStyle=sim.gatesActive[i]&&sim.state==='combat'?'#c86bff':'rgba(200,107,255,.4)';
+      g.beginPath();g.moveTo(x,y-4);g.lineTo(x+4,y+3);g.lineTo(x-4,y+3);g.closePath();g.fill();});
+    g.fillStyle=sim.level.css;g.beginPath();g.arc(c,c,4,0,TAU2);g.fill();
+    g.strokeStyle=sim.level.css;g.lineWidth=2;g.beginPath();g.arc(c,c,7,-Math.PI/2,-Math.PI/2+TAU2*(sim.core.hp/sim.core.max));g.stroke();
+    for(const e of sim.enemies){const x=c+e.x*k,y=c+e.z*k;g.fillStyle=e.def.boss?'#ff4444':'#c86bff';
+      g.beginPath();g.arc(x,y,e.def.boss?4:2,0,TAU2);g.fill();}
+    const p=sim.player,px=c+p.x*k,py=c+p.z*k;
+    g.save();g.translate(px,py);g.rotate(-p.yaw);
+    g.fillStyle='rgba(240,230,210,.15)';g.beginPath();g.moveTo(0,0);g.arc(0,0,15,-Math.PI/2-.5,-Math.PI/2+.5);g.closePath();g.fill();
+    g.fillStyle='#f0e6d2';g.beginPath();g.moveTo(0,-5);g.lineTo(3.5,4);g.lineTo(-3.5,4);g.closePath();g.fill();g.restore();};
   ui.update=(sim,input,dt,mode)=>{ui.hmT-=dt;if(ui.hmT<=0)hm.classList.remove('on','kill');
     ui.fpsN++;ui.fpsT+=dt;if(ui.fpsT>=.5){ui.fpsV=Math.round(ui.fpsN/ui.fpsT);ui.fpsN=0;ui.fpsT=0;}
     T($('fps'),settings.showFps?ui.fpsV+' FPS':'');
@@ -222,17 +242,22 @@ export function createUI(settings,cb){
     ch.style.setProperty('--gap',(5+spread*620)+'px');ch.classList.toggle('build',sim.buildMode);ch.classList.toggle('ads',p.ads>.6);
     ch.style.opacity=p.deadT>0||(sim.buildMode&&sim.ghost.pad<0)?.35:1;
     ui.updatePrompt(sim);
+    $('radar').hidden=!settings.minimap;
+    if(settings.minimap)ui.drawRadar(sim);
     $('touch').classList.toggle('on',coarse&&mode==='play'&&!ui.overlay&&p.deadT<=0&&!input.padConnected);};
   ui.updatePrompt=sim=>{const focus=sim.towers.find(t=>t.id===sim.focusId);const g=sim.ghost;let sig='',html='';
     if(focus){const upCost=focus.level<9?focus.def.levels[focus.level-1].cost:0;
       const missing=focus.maxHp-focus.hp;const repCost=Math.ceil(missing*BAL.economy.repairPerHp);const refund=Math.floor(focus.invested*BAL.economy.salvage);
-      sig=`t${focus.id}|${focus.level}|${Math.round(focus.hp)}|${sim.gold>=upCost}|${sim.gold>=repCost}|${Math.round(sim.salvageHold*10)}`;
+      sig=`t${focus.id}|${focus.level}|${Math.round(focus.hp)}|${sim.gold>=upCost}|${sim.gold>=repCost}|${Math.round(sim.salvageHold*10)}|${sim.state}`;
       if(sig!==ui.lastPromptSig){const tier=tierOf(focus.level),lv=lvInTier(focus.level);
+        const pips=Array.from({length:9},(_,i)=>`<i class="${i<focus.level?'on':''}"></i>`).join('');
         html=`<div class="p-title"><span style="color:${focus.def.css}">${focus.def.name}</span><span class="lv">T${tier} · Lv${lv}</span></div>
+        <div class="tier-pips" style="--pc:${focus.def.css}">${pips}</div>
         <div class="bar"><i style="transform:scaleX(${focus.hp/focus.maxHp})"></i></div>
         <div class="p-row ${focus.level>=9?'dis':sim.gold<upCost?'err':''}"><span class="g gp g-x">X</span><span class="g kb">X</span><b>${focus.level%3===0?'ASCEND TIER':'UPGRADE'}</b><span class="cost">${focus.level>=9?'MAX':upCost+'g'}</span></div>
         <div class="p-row ${missing<1?'dis':sim.gold<repCost?'err':''}"><span class="g gp">◀</span><span class="g kb">G</span><b>REPAIR</b><span class="cost">${missing<1?'FULL':repCost+'g'}</span></div>
-        <div class="p-row"><span class="salv-rad" style="--p:${Math.round(sim.salvageHold/.6*100)}%"></span><span class="g gp">▶ hold</span><span class="g kb">V hold</span><b>SALVAGE</b><span class="cost">+${refund}g</span></div>`;}}
+        <div class="p-row"><span class="salv-rad" style="--p:${Math.round(sim.salvageHold/.6*100)}%"></span><span class="g gp">▶ hold</span><span class="g kb">V hold</span><b>SALVAGE</b><span class="cost">+${refund}g</span></div>
+        <div class="p-note">UPGRADES WORK MID-WAVE · <span class="g gp">LB+RB</span><span class="g kb">U</span> QUICK-UPGRADE</div>`;}}
     else if(g.pad>=0&&g.quick){const d=BAL.defenders[g.kind];sig=`g${g.pad}|${g.kind}|${g.valid}|${g.reason}|${sim.buildMode}`;
       if(sig!==ui.lastPromptSig){if(g.valid)html=`<div class="p-row"><span class="g gp">${sim.buildMode?'RT':'Y'}</span><span class="g kb">F</span><b>${sim.buildMode?'PLACE':'QUICK BUILD'} — <span style="color:${d.css}">${d.name}</span></b><span class="cost">−${d.cost}g</span></div>`;
         else if(sim.buildMode)html=`<div class="p-row err"><span class="g gp">RT</span><span class="g kb">F</span><b>${g.reason}</b><span class="cost">${d.name.split(' ')[1]}</span></div>`;}}
