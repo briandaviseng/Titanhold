@@ -11,12 +11,14 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="application-name" content="Titanhold">
 <meta name="msapplication-TileColor" content="#1a1320">
+<meta name="msapplication-TileImage" content="./icon-192.png">
 <meta name="screen-orientation" content="landscape">
 <meta name="x5-orientation" content="landscape">
 <title>TITANHOLD — Depths of the Heartstone</title>
-<link rel="manifest" href="./manifest.webmanifest">
-<link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
-<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Alegreya+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
@@ -226,7 +228,7 @@ body.dev-kb .gp{display:none!important}
 .panel-lg.wide{width:min(960px,96vw)}
 h2.scr-title{font-family:var(--disp);font-weight:800;letter-spacing:.2em;font-size:clamp(18px,2.6vw,26px);color:var(--ink);margin-bottom:6px}
 .scr-sub{color:var(--muted);letter-spacing:.12em;font-size:.85em;font-weight:700;margin-bottom:20px}
-.btn{position:relative;pointer-events:auto;cursor:pointer;font-family:var(--body);font-weight:800;letter-spacing:.14em;font-size:14px;color:var(--ink);background:var(--panel2);border:0;box-shadow:inset 0 0 0 1px var(--line2);clip-path:var(--chamfer-s);padding:13px 26px;transition:box-shadow .15s,color .15s,transform .15s,background .15s;display:inline-flex;align-items:center;justify-content:center;gap:10px}
+.btn{position:relative;pointer-events:auto;cursor:pointer;font-family:var(--body);font-weight:800;letter-spacing:.14em;font-size:14px;color:var(--ink);background:var(--panel2);border:0;box-shadow:inset 0 0 0 1px var(--line2);clip-path:var(--chamfer-s);padding:13px 26px;transition:box-shadow .15s,color .15s,transform .15s,background .15s;display:inline-flex;align-items:center;justify-content:center;gap:10px;text-decoration:none}
 .btn:hover{box-shadow:inset 0 0 0 2px var(--torch);color:var(--torch);transform:translateY(-1px)}
 .btn.primary{background:linear-gradient(100deg,var(--ember),var(--torch));color:#2a1204;box-shadow:inset 0 0 0 1px #ffd08a;font-size:16px}
 .btn.primary:hover{color:#000;box-shadow:inset 0 0 0 2px #fff;transform:translateY(-2px)}
@@ -308,12 +310,7 @@ input[type=range].focus{box-shadow:none!important}
 .meta-node.avail .mn-name{color:var(--mbc)}
 .meta-node.poor{opacity:.6}.meta-node.poor .mn-cost{color:var(--red)}
 .meta-node.locked{opacity:.38;cursor:not-allowed}
-#install-preview{display:flex;gap:20px;align-items:center;flex-wrap:wrap;padding:18px;background:rgba(28,21,34,.7);box-shadow:inset 0 0 0 1px var(--line);clip-path:var(--chamfer-s);margin-bottom:16px}
-#install-preview .tile{display:flex;flex-direction:column;align-items:center;gap:7px}
-#install-preview img{width:62px;height:62px;border-radius:14px;box-shadow:0 8px 20px rgba(0,0,0,.5);background:#1a1320}
-#install-preview img.sm{width:32px;height:32px;border-radius:8px}
-#install-preview span{font-size:10px;font-weight:800;letter-spacing:.16em;color:var(--dim)}
-#install-state{font-family:var(--disp);font-size:14px;letter-spacing:.16em;color:var(--torch);margin-bottom:12px}
+#install-state{font-family:var(--disp);font-size:14px;letter-spacing:.16em;color:var(--torch);margin-bottom:14px}
 .audit{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
 .audit div{display:flex;flex-direction:column;gap:2px;padding:9px 12px;background:rgba(28,21,34,.7);box-shadow:inset 0 0 0 1px var(--line);clip-path:var(--chamfer-s)}
 .audit b{font-size:10.5px;font-weight:800;letter-spacing:.14em;color:var(--muted)}
@@ -322,11 +319,15 @@ input[type=range].focus{box-shadow:none!important}
 .audit .ok span{color:var(--ok)}
 .audit .bad{box-shadow:inset 0 0 0 1.5px rgba(255,90,74,.5)}
 .audit .bad span{color:var(--red)}
-#install-verdict{font-size:12px;font-weight:800;letter-spacing:.1em;color:var(--gold);line-height:1.6;margin-bottom:6px}
+#install-verdict{font-size:12px;font-weight:800;letter-spacing:.1em;color:var(--gold);line-height:1.6;margin-bottom:8px}
+#install-ios{padding:14px 16px;background:rgba(127,212,255,.08);box-shadow:inset 0 0 0 1px rgba(127,212,255,.4);clip-path:var(--chamfer-s);color:var(--muted);font-size:13px;line-height:1.6;margin-bottom:12px}
+#install-ios b{color:var(--ice)}
+#install-ios[hidden]{display:none}
 .install-steps{color:var(--muted);font-size:13px;line-height:1.7;margin-top:12px}
 .install-steps b{color:var(--ink)}
 .install-steps ol{margin:8px 0 0 20px}
 .install-steps li{margin-bottom:5px}
+.install-steps code{color:var(--ice);font-family:ui-monospace,monospace;font-size:12px;background:rgba(127,212,255,.08);padding:2px 6px;border-radius:4px}
 .set-group{margin:18px 0 7px;font-weight:800;letter-spacing:.3em;font-size:11px;color:var(--torch);border-bottom:1px solid #3f3148;padding-bottom:7px}
 .set-row{display:grid;grid-template-columns:1fr 190px 54px;gap:14px;align-items:center;padding:8px 0;font-size:13.5px;font-weight:700;color:var(--muted)}
 .set-row .sv{text-align:right;font-family:var(--disp);font-size:12px;color:var(--ink)}
@@ -565,7 +566,7 @@ body.portrait #touch{display:none!important}
       <button class="btn small" id="title-meta">RUNE TREE</button>
       <button class="btn small" id="title-controls">CONTROLS</button>
       <button class="btn small" id="title-settings">SETTINGS</button>
-      <button class="btn small" id="install-btn">APP ICON</button>
+      <button class="btn small" id="install-btn">INSTALL</button>
     </div>
     <div id="title-hints">
       <span><span class="g gp">START</span><span class="g kb">ENTER</span> DESCEND</span>
@@ -602,33 +603,37 @@ body.portrait #touch{display:none!important}
 <div class="screen blur" id="screen-install" hidden>
   <div class="scrim"></div>
   <div class="panel-lg">
-    <h2 class="scr-title">APP IDENTITY</h2>
-    <div class="scr-sub">A CHROME BRANDING ON THE SPLASH OR TASK CARD MEANS THE LAUNCH WAS A BROWSER SHORTCUT, NOT AN INSTALLED APP</div>
-    <div id="install-preview">
-      <div class="tile"><img alt=""><span>HOME 192</span></div>
-      <div class="tile"><img class="sm" alt=""><span>TAB 32</span></div>
-      <div class="tile"><img alt=""><span>MASKABLE</span></div>
-    </div>
+    <h2 class="scr-title">INSTALL TITANHOLD</h2>
+    <div class="scr-sub">A CHROME BADGE ON THE SPLASH OR TASK CARD MEANS THE LAUNCH IS A BROWSER SHORTCUT, NOT AN INSTALLED APP</div>
     <div id="install-state">CHECKING…</div>
+    <div id="install-ios" hidden>On iPhone or iPad, tap <b>Share</b> → <b>Add to Home Screen</b>.</div>
     <div class="audit">
-      <div id="a-manifest"><b>MANIFEST REACHABLE</b><span>CHECKING…</span></div>
-      <div id="a-192"><b>192 × 192 PNG ICON</b><span>CHECKING…</span></div>
-      <div id="a-512"><b>512 × 512 PNG ICON</b><span>CHECKING…</span></div>
-      <div id="a-mask"><b>MASKABLE ICON</b><span>CHECKING…</span></div>
+      <div id="a-manifest"><b>manifest.json</b><span>CHECKING…</span></div>
+      <div id="a-192"><b>icon-192.png</b><span>CHECKING…</span></div>
+      <div id="a-512"><b>icon-512.png</b><span>CHECKING…</span></div>
+      <div id="a-mask"><b>icon-maskable-1024.png</b><span>CHECKING…</span></div>
+      <div id="a-apple"><b>apple-touch-icon.png</b><span>CHECKING…</span></div>
       <div id="a-worker"><b>SERVICE WORKER</b><span>CHECKING…</span></div>
       <div id="a-secure"><b>SECURE ORIGIN</b><span>CHECKING…</span></div>
       <div id="a-display"><b>DISPLAY MODE</b><span>CHECKING…</span></div>
     </div>
     <div id="install-verdict">CHECKING…</div>
     <div class="install-steps">
-      <b>To replace a Chrome-branded launch:</b>
+      <b>One-time fix, same as any installed PWA:</b>
       <ol>
-        <li>Delete the existing Titanhold icon from your home screen — a shortcut made before the icons resolved keeps Chrome's badge forever.</li>
-        <li>Press <b>Rebuild icons</b>, then reload this page once so the worker controls it.</li>
-        <li>Install with the button below, or Chrome menu → <b>Install app</b>. Avoid “Add to Home screen”, which only bookmarks the tab.</li>
+        <li>Open the <b>Icon Forge</b> and download all four PNGs — or run <code>node tools/icons.mjs</code>.</li>
+        <li>Commit them at the repo root beside <code>index.html</code> and push.</li>
+        <li>Delete the old Titanhold shortcut from your home screen.</li>
+        <li>Reload once online, then choose <b>Install app</b> — not “Add to Home screen”.</li>
       </ol>
     </div>
-    <div class="btn-row"><button class="btn primary" id="install-now">INSTALL APP</button><button class="btn" id="install-fix">REBUILD ICONS</button><button class="btn" id="install-audit">RE-CHECK</button><button class="btn" id="install-back">BACK</button></div>
+    <div class="btn-row">
+      <button class="btn primary" id="install-now">INSTALL APP</button>
+      <a class="btn" id="install-forge" href="./icons.html">ICON FORGE</a>
+      <button class="btn" id="install-seed">SEED THIS BROWSER</button>
+      <button class="btn" id="install-audit">RE-CHECK</button>
+      <button class="btn" id="install-back">BACK</button>
+    </div>
   </div>
 </div>
 
