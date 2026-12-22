@@ -1,6 +1,6 @@
-// TITANHOLD — install identity. Rasterises the sigil into real PNG icons and
-// hands them to the service worker so Chrome builds a proper WebAPK (own
-// splash + own task icon) instead of falling back to a Chrome shortcut.
+// TITANHOLD — install identity. Raster icons are produced on the main thread
+// (guaranteed decodable) and handed to the worker before Chrome audits the
+// manifest, so the launch card is Titanhold rather than a Chrome shortcut.
 const SIZES = [
   { size: 192, name: 'icon-192.png', pad: 0 },
   { size: 512, name: 'icon-512.png', pad: 0 },
@@ -8,17 +8,15 @@ const SIZES = [
   { size: 180, name: 'apple-touch-icon.png', pad: 0 },
   { size: 32, name: 'favicon-32.png', pad: 0 },
 ];
-
 async function loadSigil() {
   const res = await fetch('./icons/icon.svg', { cache: 'force-cache' });
   let svg = await res.text();
-  if (!/width=/.test(svg.slice(0, 200))) svg = svg.replace('<svg ', '<svg width="512" height="512" ');
+  if (!/width=/.test(svg.slice(0, 240))) svg = svg.replace('<svg ', '<svg width="512" height="512" ');
   return svg;
 }
 function rasterise(svg, size, pad) {
   return new Promise((resolve, reject) => {
-    const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
+    const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
     const im = new Image();
     im.onload = () => {
       const c = document.createElement('canvas'); c.width = c.height = size;
@@ -33,12 +31,6 @@ function rasterise(svg, size, pad) {
     im.src = url;
   });
 }
-async function buildIcons() {
-  const svg = await loadSigil();
-  const out = {};
-  for (const s of SIZES) out[s.name] = await rasterise(svg, s.size, s.pad);
-  return out;
-}
 function paintDocumentIcons(icons) {
   const set = (rel, href, extra) => {
     let l = document.querySelector(`link[rel="${rel}"]`);
@@ -51,35 +43,34 @@ function paintDocumentIcons(icons) {
   if (!ms) { ms = document.createElement('meta'); ms.name = 'msapplication-TileImage'; document.head.appendChild(ms); }
   ms.content = icons['icon-192.png'];
 }
+async function probe(url) {
+  try { const r = await fetch(url, { cache: 'no-store' }); if (!r.ok) return { ok: false, why: 'HTTP ' + r.status }; const b = await r.blob(); return { ok: b.size > 200, why: b.size > 200 ? b.size + ' B' : 'empty', type: b.type }; }
+  catch (e) { return { ok: false, why: 'unreachable' }; }
+}
 
-export async function initPWA({ onState, onIcons }) {
-  let deferred = null, icons = null, worker = null;
+export async function initPWA({ onState, onIcons, onAudit }) {
+  let deferred = null, icons = null, worker = null, reg = null;
   const standalone = matchMedia('(display-mode: standalone)').matches ||
     matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true;
+  let audit = { manifest: null, i192: null, i512: null, mask: null, worker: false, secure: isSecureContext, display: standalone ? 'standalone' : 'browser tab', prompt: false };
 
-  const emit = () => onState?.({
-    standalone,
-    canInstall: !!deferred,
-    iconsReady: !!icons,
-    secured: !!worker,
-  });
+  const emit = () => { onState?.({ standalone, canInstall: !!deferred, iconsReady: !!icons, secured: !!worker }); onAudit?.({ ...audit, prompt: !!deferred }); };
+  const runAudit = async () => {
+    const m = await probe('./manifest.webmanifest');
+    audit.manifest = m;
+    audit.i192 = await probe('./icons/icon-192.png');
+    audit.i512 = await probe('./icons/icon-512.png');
+    audit.mask = await probe('./icons/icon-maskable-512.png');
+    audit.worker = !!navigator.serviceWorker?.controller;
+    emit();
+  };
 
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; emit(); });
   window.addEventListener('appinstalled', () => { deferred = null; emit(); });
 
-  const regenerate = async () => {
-    icons = await buildIcons();
-    paintDocumentIcons(icons);
-    onIcons?.(icons);
-    const target = worker || navigator.serviceWorker?.controller;
-    if (target) target.postMessage({ type: 'titanhold:icons', icons });
-    emit();
-    return icons;
-  };
-
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     try {
-      const reg = await navigator.serviceWorker.register('./sw.js', { scope: './' });
+      reg = await navigator.serviceWorker.register('./sw.js', { scope: './' });
       await navigator.serviceWorker.ready;
       worker = reg.active || navigator.serviceWorker.controller;
       navigator.serviceWorker.addEventListener('controllerchange', () => {
@@ -89,14 +80,27 @@ export async function initPWA({ onState, onIcons }) {
       });
     } catch (_) { /* offline caching unavailable */ }
   }
-  try { await regenerate(); } catch (_) { /* sigil not reachable yet */ }
-  emit();
+  const regenerate = async () => {
+    const svg = await loadSigil();
+    const out = {};
+    for (const s of SIZES) out[s.name] = await rasterise(svg, s.size, s.pad);
+    icons = out;
+    paintDocumentIcons(icons);
+    onIcons?.(icons);
+    const target = worker || navigator.serviceWorker?.controller;
+    if (target) target.postMessage({ type: 'titanhold:icons', icons });
+    await new Promise(r => setTimeout(r, 120));
+    await runAudit();
+    return icons;
+  };
+  try { await regenerate(); } catch (_) { await runAudit(); }
 
   return {
     regenerate,
+    audit: runAudit,
     get icons() { return icons; },
     async promptInstall() {
-      if (!deferred) return 'unavailable';
+      if (!deferred) { await runAudit(); return 'unavailable'; }
       deferred.prompt();
       const choice = await deferred.userChoice.catch(() => ({ outcome: 'dismissed' }));
       deferred = null; emit();
