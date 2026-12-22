@@ -1,4 +1,4 @@
-// TITANHOLD — bootstrap & fixed-step loop.
+// TITANHOLD — bootstrap. Menu paints immediately; caverns shape in idle time.
 import { BAL } from './balance.js';
 import { createSim, begin, update, computeMeta } from './sim.js';
 import { Input } from './input.js';
@@ -13,12 +13,13 @@ const loadSettings = () => { try { return { ...DEFAULTS, ...JSON.parse(localStor
 const saveSettings = s => { try { localStorage.setItem('titanhold.settings.v1', JSON.stringify(s)); } catch (_) { } };
 const loadProgress = () => { try { return { shards: 0, nodes: {}, unlocked: 1, stars: {}, ...JSON.parse(localStorage.getItem('titanhold.dungeon.v1') || '{}') }; } catch (_) { return { shards: 0, nodes: {}, unlocked: 1, stars: {} }; } };
 const saveProgress = p => { try { localStorage.setItem('titanhold.dungeon.v1', JSON.stringify(p)); } catch (_) { } };
+const idle = (fn, timeout = 400) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout }) : setTimeout(fn, 16));
 
 async function boot() {
   const settings = loadSettings(), progress = loadProgress();
   const canvas = $('gl'), input = new Input(settings), audio = createAudio(settings);
   let gfx = null, sim = createSim(0, 'veteran', computeMeta(progress.nodes), progress.unlocked);
-  let speedIdx = 0, acc = 0, last = performance.now(), pwa = null;
+  let speedIdx = 0, acc = 0, last = performance.now(), pwa = null, pendingPreview = null, warming = false;
   const coarse = matchMedia('(pointer:coarse)').matches;
   const portraitMQ = matchMedia('(orientation: portrait)'); let portrait = portraitMQ.matches;
 
@@ -32,7 +33,7 @@ async function boot() {
     onResetSettings: () => { Object.assign(settings, DEFAULTS); saveSettings(settings); applySettings(); ui.toast('SETTINGS RESET', 'info'); },
     onDefSelect: i => { if (playing() && !ui.overlay) sim.defIndex = i; },
     onUiSound: t => audio.event({ type: t }),
-    onPreview: i => { if (gfx) gfx.setLevel(BAL.levels[i]); },
+    onPreview: i => { pendingPreview = i; },
     onInstall: async () => {
       if (!pwa) return;
       const r = await pwa.promptInstall();
@@ -43,6 +44,7 @@ async function boot() {
       try { await pwa.regenerate(); ui.toast('APP ICON REBUILT — REINSTALL TO APPLY', 'success'); }
       catch (_) { ui.toast('ICON REBUILD FAILED', 'error'); }
     },
+    onReaudit: async () => { if (pwa) { await pwa.audit(); ui.toast('INSTALL CHECK REFRESHED', 'info'); } },
     onMetaBuy: id => {
       let node = null; for (const br of BAL.metaTree) for (const n of br.nodes) if (n.id === id) node = n;
       if (!node || progress.nodes[id]) return;
@@ -67,6 +69,7 @@ async function boot() {
   function startRun() {
     audio.unlock(); tryOrientationLock();
     const lvl = ui.selectedLevel;
+    if (gfx && !gfx.hasLevel(BAL.levels[lvl])) gfx.setLevel(BAL.levels[lvl]);
     sim = createSim(lvl, ui.diff, computeMeta(progress.nodes), progress.unlocked);
     begin(sim, lvl, ui.diff, computeMeta(progress.nodes), progress.unlocked);
     gfx.setLevel(BAL.levels[lvl]); gfx.reset(); ui.reset(); ui.closeOverlay(); ui.showHud();
@@ -78,14 +81,8 @@ async function boot() {
   function quitToTitle() { sim = createSim(ui.selectedLevel, ui.diff, computeMeta(progress.nodes), progress.unlocked); gfx.reset(); ui.reset(); speedIdx = 0; ui.setSpeedLabel(1); acc = 0; if (document.pointerLockElement) document.exitPointerLock(); audio.duck(false); ui.openTitle(); syncOrientation(); }
   function cycleSpeed() { speedIdx = (speedIdx + 1) % SPEEDS.length; ui.setSpeedLabel(SPEEDS[speedIdx]); audio.event({ type: 'uiOk' }); ui.toast('SPEED ×' + SPEEDS[speedIdx], 'info'); }
 
-  try { const { createGfx } = await import('./gfx.js'); gfx = createGfx(canvas, settings); gfx.setLevel(BAL.levels[0]); }
+  try { const { createGfx } = await import('./gfx.js'); gfx = createGfx(canvas, settings); }
   catch (err) { ui.fatal('The 3D engine could not start (' + (err?.message || 'WebGL unavailable') + '). TITANHOLD needs one online launch to cache assets, and a WebGL2-capable browser.'); window.__titanBooted = true; return; }
-
-  pwa = await initPWA({
-    onState: st => ui.setInstallState({ ...st, preview: pwa?.icons?.['icon-192.png'] }),
-    onIcons: icons => ui.setInstallState({ ...ui.install, iconsReady: true, preview: icons['icon-192.png'] }),
-  });
-  if (pwa.icons) ui.setInstallState({ ...ui.install, iconsReady: true, preview: pwa.icons['icon-192.png'] });
 
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); ui.fatal('Graphics context lost. Relight the torches.'); });
   window.addEventListener('resize', () => { gfx.resize(); syncOrientation(); });
@@ -100,6 +97,7 @@ async function boot() {
   function frame(now) {
     requestAnimationFrame(frame);
     const dt = Math.min(.1, (now - last) / 1000); last = now;
+    if (pendingPreview != null && gfx) { const i = pendingPreview; pendingPreview = null; gfx.setLevel(BAL.levels[i]); ui.setPreviewState('DEPTH SHAPED'); }
     input.poll(); const ed = input.edges(), held = input.held();
     if (portrait) acc = 0;
     else {
@@ -115,13 +113,7 @@ async function boot() {
           sim.player.yaw -= look.x * friction; sim.player.pitch = clamp(sim.player.pitch - look.y * friction, -1.45, 1.45);
           gfx.addSway(look.x, look.y);
           const mv = input.move();
-          const cmd = {
-            mx: mv.x, my: mv.y, fire: held.fire, firePressed: ed.firePressed, ads: held.ads, sprint: held.sprint,
-            jump: ed.jump, dash: ed.dash, reload: ed.reload, upgrade: ed.upgrade, upgradeAll: ed.upgradeCombo, place: ed.place,
-            cycle: (ed.cycleR ? 1 : 0) - (ed.cycleL ? 1 : 0), defSelect: null, buildToggle: ed.buildToggle, launch: ed.launch,
-            salvageHeld: held.salvage, weaponSwitch: ed.weaponSelect, weaponCycle: ed.weaponCycle,
-            assist: settings.assist, device: input.device,
-          };
+          const cmd = { mx: mv.x, my: mv.y, fire: held.fire, firePressed: ed.firePressed, ads: held.ads, sprint: held.sprint, jump: ed.jump, dash: ed.dash, reload: ed.reload, upgrade: ed.upgrade, upgradeAll: ed.upgradeCombo, place: ed.place, cycle: (ed.cycleR ? 1 : 0) - (ed.cycleL ? 1 : 0), defSelect: null, buildToggle: ed.buildToggle, launch: ed.launch, salvageHeld: held.salvage, weaponSwitch: ed.weaponSelect, weaponCycle: ed.weaponCycle, assist: settings.assist, device: input.device };
           acc += dt * SPEEDS[speedIdx]; let steps = 0;
           while (acc >= FDT && steps < 5) {
             update(sim, cmd, FDT);
@@ -152,5 +144,27 @@ async function boot() {
     ui.update(sim, input, dt, mode); audio.update(sim, dt);
   }
   syncOrientation(); requestAnimationFrame(frame); window.__titanBooted = true;
+
+  // Icons first: Chrome must find real PNGs when it audits the manifest.
+  initPWA({
+    onState: st => ui.setInstallState({ ...st, preview: pwa?.icons?.['icon-192.png'] }),
+    onIcons: icons => ui.setInstallState({ ...ui.install, iconsReady: true, preview: icons['icon-192.png'] }),
+    onAudit: a => ui.setInstallAudit(a),
+  }).then(p => { pwa = p; if (p.icons) ui.setInstallState({ ...ui.install, iconsReady: true, preview: p.icons['icon-192.png'] }); }).catch(() => { });
+
+  idle(() => {
+    gfx.setLevel(BAL.levels[ui.selectedLevel]);
+    document.body.classList.add('world-ready');
+    ui.setBootDone();
+    const queue = BAL.levels.filter(l => !gfx.hasLevel(l));
+    const step = () => {
+      if (warming) return; warming = true;
+      const next = queue.shift();
+      if (next) { gfx.setLevel(next); gfx.setLevel(BAL.levels[ui.selectedLevel]); }
+      warming = false;
+      if (queue.length) idle(step, 900); else ui.setPreviewState('ALL DEPTHS SHAPED');
+    };
+    if (queue.length) idle(step, 900); else ui.setPreviewState('ALL DEPTHS SHAPED');
+  }, 120);
 }
 boot().catch(err => { const f = $('fatal'); $('fatal-msg').textContent = 'Boot failure: ' + (err?.message || String(err)); f.hidden = false; window.__titanBooted = true; });
