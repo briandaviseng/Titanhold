@@ -1,6 +1,7 @@
 // TITANHOLD — decoupled simulation. Pure logic, no THREE.
-// Placement is build-mode only. Defender targeting in weapon mode uses a wide
-// cone, requires proximity, and lingers so the upgrade prompt stays readable.
+// Ground structures authored in BAL.levels[].props are solid: the player and
+// every hitscan collide with boulders, stalagmites, crystals, pillars, braziers
+// and gate jambs exactly where they are drawn.
 import { BAL } from './balance.js';
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -23,22 +24,46 @@ function norm(v) { const l = Math.hypot(v.x, v.y, v.z) || 1; return { x: v.x / l
 function angleBetween(a, b) { const cx = a.y * b.z - a.z * b.y, cy = a.z * b.x - a.x * b.z, cz = a.x * b.y - a.y * b.x; return Math.atan2(Math.hypot(cx, cy, cz), a.x * b.x + a.y * b.y + a.z * b.z); }
 function raySphere(o, d, c, r) { const ox = o.x - c.x, oy = o.y - c.y, oz = o.z - c.z; const b = ox * d.x + oy * d.y + oz * d.z, cc = ox * ox + oy * oy + oz * oz - r * r, h = b * b - cc; if (h < 0) return null; const t = -b - Math.sqrt(h); if (t > .01) return t; const t2 = -b + Math.sqrt(h); return t2 > .01 ? t2 : null; }
 function rayBox(o, d, mn, mx) { let tmin = .01, tmax = 1e9; const oa = [o.x, o.y, o.z], da = [d.x, d.y, d.z]; for (let i = 0; i < 3; i++) { if (Math.abs(da[i]) < 1e-8) { if (oa[i] < mn[i] || oa[i] > mx[i]) return null; continue; } let t1 = (mn[i] - oa[i]) / da[i], t2 = (mx[i] - oa[i]) / da[i]; if (t1 > t2) { const t = t1; t1 = t2; t2 = t; } tmin = Math.max(tmin, t1); tmax = Math.min(tmax, t2); if (tmin > tmax) return null; } return tmin; }
+function rayCyl(o, d, c) {
+  const ox = o.x - c.x, oz = o.z - c.z, a = d.x * d.x + d.z * d.z;
+  if (a < 1e-9) return null;
+  const b = 2 * (ox * d.x + oz * d.z), cc = ox * ox + oz * oz - c.r * c.r, h = b * b - 4 * a * cc;
+  if (h < 0) return null;
+  const s = Math.sqrt(h); let t = (-b - s) / (2 * a);
+  if (t < .01) t = (-b + s) / (2 * a);
+  if (t < .01) return null;
+  const y = o.y + d.y * t;
+  return (y >= c.y0 && y <= c.y1) ? t : null;
+}
 function jitterDir(d, sp, rand) { if (sp <= 0) return d; let ux = 0, uy = 1, uz = 0; if (Math.abs(d.y) > .95) { ux = 1; uy = 0; } let rx = d.y * uz - d.z * uy, ry = d.z * ux - d.x * uz, rz = d.x * uy - d.y * ux; const rl = Math.hypot(rx, ry, rz) || 1; rx /= rl; ry /= rl; rz /= rl; const vx = d.y * rz - d.z * ry, vy = d.z * rx - d.x * rz, vz = d.x * ry - d.y * rx; const a = rand() * TAU, r = sp * Math.sqrt(rand()); return norm({ x: d.x + (rx * Math.cos(a) + vx * Math.sin(a)) * r, y: d.y + (ry * Math.cos(a) + vy * Math.sin(a)) * r, z: d.z + (rz * Math.cos(a) + vz * Math.sin(a)) * r }); }
 function makePlayer(sp) { const P = BAL.player, s = sp || P.spawn; return { x: s.x, z: s.z, feet: 0, px: s.x, pz: s.z, pfeet: 0, vx: 0, vz: 0, vy: 0, yaw: s.yaw || 0, pitch: 0, hp: P.hp, maxHp: P.hp, grounded: true, wIdx: 0, weapons: BAL.weapons.map(ww => ({ ammo: ww.mag, reloading: false, reloadT: 0 })), fireCd: 0, bloom: 0, ads: 0, dashT: 0, dashCd: 0, dashDx: 0, dashDz: -1, deadT: 0, lastHurt: -99, walkT: 0, moving: false, sprinting: false }; }
+
 function buildStatics(level) {
-  const A = level.arena, obstacles = [], grounds = [], voidLv = !!level.env.void, C = A.core;
+  const A = level.arena, P = level.props || {}, obstacles = [], grounds = [], solids = [];
+  const voidLv = !!level.env.void, C = A.core;
   for (const p of A.platforms) { const o = { minX: p.x, maxX: p.x + p.w, minZ: p.z, maxZ: p.z + p.d, top: p.h }; obstacles.push(o); grounds.push({ type: 'box', ...o }); }
   for (const b of A.blocks) { const o = { minX: b.x, maxX: b.x + b.w, minZ: b.z, maxZ: b.z + b.d, top: b.h }; obstacles.push(o); grounds.push({ type: 'box', ...o }); }
   for (const r of A.ramps) { let minX, maxX, minZ, maxZ; if (r.dir === 'x+' || r.dir === 'x-') { minX = r.dir === 'x+' ? r.x : r.x - r.d; maxX = minX + r.d; minZ = r.z - r.w / 2; maxZ = r.z + r.w / 2; } else { minZ = r.dir === 'z+' ? r.z : r.z - r.d; maxZ = minZ + r.d; minX = r.x - r.w / 2; maxX = r.x + r.w / 2; } grounds.push({ type: 'ramp', minX, maxX, minZ, maxZ, h: r.h, dir: r.dir }); }
   if (voidLv) {
-    for (const lane of A.lanes) for (let i = 0; i < lane.length - 1; i++) { const a = lane[i], b = lane[i + 1]; grounds.push({ type: 'box', minX: Math.min(a.x, b.x) - 2.4, maxX: Math.max(a.x, b.x) + 2.4, minZ: Math.min(a.z, b.z) - 2.4, maxZ: Math.max(a.z, b.z) + 2.4, top: 0 }); }
-    grounds.push({ type: 'circle', x: C.x, z: C.z, r: 9, top: 0 });
-    for (const p of A.pads) grounds.push({ type: 'circle', x: p.x, z: p.z, r: 2.5, top: 0 });
+    for (const lane of A.lanes) for (let i = 0; i < lane.length - 1; i++) { const a = lane[i], b = lane[i + 1]; grounds.push({ type: 'box', minX: Math.min(a.x, b.x) - 2.2, maxX: Math.max(a.x, b.x) + 2.2, minZ: Math.min(a.z, b.z) - 2.2, maxZ: Math.max(a.z, b.z) + 2.2, top: 0 }); }
+    grounds.push({ type: 'circle', x: C.x, z: C.z, r: 8, top: 0 });
+    for (const p of A.pads) grounds.push({ type: 'circle', x: p.x, z: p.z, r: 2.3, top: 0 });
   }
   grounds.push({ type: 'circle', x: C.x, z: C.z, r: BAL.core.daisR, top: .18 });
-  grounds.push({ type: 'circle', x: C.x, z: C.z, r: 4.9, top: .35 });
-  return { obstacles, grounds, voidLv };
+  grounds.push({ type: 'circle', x: C.x, z: C.z, r: 4.4, top: .35 });
+  // authored scenery becomes solid
+  for (const b of (P.boulders || [])) solids.push({ x: b.x, z: b.z, r: b.r * .94, y0: 0, y1: b.r * 1.5, kind: 'rock' });
+  for (const s of (P.stalagmites || [])) solids.push({ x: s.x, z: s.z, r: s.r * .88, y0: 0, y1: s.h, kind: 'rock' });
+  for (const c of (P.crystals || [])) solids.push({ x: c.x, z: c.z, r: .62, y0: 0, y1: c.h * .9, kind: 'crystal' });
+  for (const p of (P.pillars || [])) solids.push({ x: p.x, z: p.z, r: p.r * 1.08, y0: 0, y1: p.h, kind: 'pillar' });
+  for (const t of (P.torches || [])) solids.push({ x: t.x, z: t.z, r: .28, y0: 0, y1: 2.3, kind: 'brazier' });
+  for (const g of A.gates) {
+    const yaw = Math.atan2(C.x - g.x, C.z - g.z), cx = Math.cos(yaw), sz = Math.sin(yaw);
+    for (const s of [-1, 1]) solids.push({ x: g.x + cx * 2.6 * s, z: g.z - sz * 2.6 * s, r: .92, y0: 0, y1: 5.2, kind: 'jamb' });
+  }
+  return { obstacles, grounds, solids, voidLv };
 }
+
 export function createSim(levelIdx = 0, diffKey = 'veteran', meta = DEFAULT_META, unlocked = 1) {
   const level = BAL.levels[clamp(levelIdx, 0, BAL.levels.length - 1)];
   const diff = BAL.diff[diffKey] || BAL.diff.veteran;
@@ -55,7 +80,8 @@ export function createSim(levelIdx = 0, diffKey = 'veteran', meta = DEFAULT_META
     focusId: -1, focusHold: 0, focusNear: false, aimOnTarget: false, salvageHold: 0, salvageTarget: -1, lastDevice: 'kb',
     availWeapons: avail, player: makePlayer(level.arena.spawn),
     stats: { kills: 0, shots: 0, hits: 0, built: 0, earned: 0, spent: 0, coreHits: 0, towersLost: 0 },
-    events: [], rand: mulberry((Math.random() * 1e9) | 0), obstacles: st.obstacles, grounds: st.grounds, voidLv: st.voidLv, shardAward: 0, stars: 0,
+    events: [], rand: mulberry((Math.random() * 1e9) | 0),
+    obstacles: st.obstacles, grounds: st.grounds, solids: st.solids, voidLv: st.voidLv, shardAward: 0, stars: 0,
   };
 }
 export function begin(s, levelIdx, diffKey, meta, unlocked) { Object.assign(s, createSim(levelIdx, diffKey, meta, unlocked)); s.state = 'prep'; s.prepLeft = BAL.prep.first; ev(s, { type: 'prepStart', first: true }); }
@@ -72,7 +98,7 @@ function groundAt(s, x, z, feet, tol) {
   return g;
 }
 function collidePlayer(s, p) {
-  const P = BAL.player, r = P.radius, W = s.bounds.w - 1.2, D = s.bounds.d - 1.2;
+  const P = BAL.player, r = P.radius, W = s.bounds.w - 1.1, D = s.bounds.d - 1.1, C = s.corePos;
   for (let pass = 0; pass < 3; pass++) {
     let moved = false;
     if (p.x > W) { p.x = W; moved = true; } if (p.x < -W) { p.x = -W; moved = true; }
@@ -86,9 +112,18 @@ function collidePlayer(s, p) {
         moved = true;
       }
     }
-    const C = s.corePos, cyls = [{ x: C.x, z: C.z, r: BAL.core.radius + .4, y0: 0, y1: 3.4 }];
-    for (const t of s.towers) cyls.push({ x: t.x, z: t.z, r: 1.15, y0: t.padY, y1: t.padY + 2.8 });
-    for (const c of cyls) { if (p.feet > c.y1 || p.feet + P.height < c.y0) continue; const dx = p.x - c.x, dz = p.z - c.z, rr = c.r + r, d2 = dx * dx + dz * dz; if (d2 < rr * rr && d2 > 1e-9) { const d = Math.sqrt(d2), k = (rr - d) / d; p.x += dx * k; p.z += dz * k; moved = true; } }
+    // authored scenery + core + defenders, all vertical cylinders
+    const push = c => {
+      if (p.feet >= c.y1 - .06 || p.feet + P.height <= c.y0) return;
+      const dx = p.x - c.x, dz = p.z - c.z, rr = c.r + r, d2 = dx * dx + dz * dz;
+      if (d2 >= rr * rr) return;
+      if (d2 > 1e-9) { const d = Math.sqrt(d2), k = (rr - d) / d; p.x += dx * k; p.z += dz * k; }
+      else { p.x = c.x + rr; }
+      moved = true;
+    };
+    push({ x: C.x, z: C.z, r: BAL.core.radius + .4, y0: 0, y1: 3.2 });
+    for (const c of s.solids) push(c);
+    for (const t of s.towers) push({ x: t.x, z: t.z, r: 1, y0: t.padY, y1: t.padY + 2.4 });
     if (!moved) break;
   }
 }
@@ -96,8 +131,9 @@ function rayWorld(s, o, d, range) {
   let t = range;
   if (d.y < -1e-4 && !s.voidLv) { const tg = -o.y / d.y; if (tg > 0 && tg < t) t = tg; }
   for (const b of s.obstacles) { const tb = rayBox(o, d, [b.minX, 0, b.minZ], [b.maxX, b.top, b.maxZ]); if (tb !== null && tb < t) t = tb; }
-  const C = s.corePos, cr = BAL.core.radius + .2, tc = rayBox(o, d, [C.x - cr, 0, C.z - cr], [C.x + cr, 3.2, C.z + cr]);
+  const C = s.corePos, cr = BAL.core.radius + .2, tc = rayBox(o, d, [C.x - cr, 0, C.z - cr], [C.x + cr, 3, C.z + cr]);
   if (tc !== null && tc < t) t = tc;
+  for (const c of s.solids) { const th = rayCyl(o, d, c); if (th !== null && th < t) t = th; }
   return t;
 }
 const chest = e => ({ x: e.x, y: e.y + e.def.height * .52, z: e.z });
@@ -108,7 +144,7 @@ function killEnemy(s, e) {
   const bounty = Math.round(e.def.bounty * s.diff.bounty * s.mb.bounty);
   s.gold += bounty; s.stats.earned += bounty; s.stats.kills++;
   ev(s, { type: 'enemyDeath', pos: { x: e.x, y: e.y, z: e.z }, kind: e.type, bounty, boss: !!e.def.boss });
-  if (e.def.split) for (let i = 0; i < e.def.split.n; i++) s._pending.push({ type: e.def.split.type, gate: e.gate, hpMul: e.def.split.hpMul, at: { x: e.x + (s.rand() - .5) * 1.6, z: e.z + (s.rand() - .5) * 1.6 }, wp: e.wp, baseMul: e.baseMul, progress: e.progress });
+  if (e.def.split) for (let i = 0; i < e.def.split.n; i++) s._pending.push({ type: e.def.split.type, gate: e.gate, hpMul: e.def.split.hpMul, at: { x: e.x + (s.rand() - .5) * 1.5, z: e.z + (s.rand() - .5) * 1.5 }, wp: e.wp, baseMul: e.baseMul, progress: e.progress });
 }
 function damagePlayer(s, dmg) { const p = s.player; p.hp -= dmg; p.lastHurt = s.time; ev(s, { type: 'playerHit', dmg }); if (p.hp <= 0) { p.hp = 0; p.deadT = BAL.player.respawn; ev(s, { type: 'playerDown' }); } }
 function applySlow(e, mul, dur) { e.slowMul = Math.min(e.slowMul === 1 ? mul : e.slowMul, mul); e.slowT = Math.max(e.slowT, dur); }
@@ -163,11 +199,11 @@ function tryUpgrade(s, t) {
 function quickUpgrade(s) {
   let t = s.towers.find(x => x.id === s.focusId);
   if (!t) {
-    const p = s.player; let best = null, bd = 9;
+    const p = s.player; let best = null, bd = 8.5;
     for (const tw of s.towers) { const dist = Math.hypot(tw.x - p.x, tw.z - p.z); if (dist < bd) { bd = dist; best = tw; } }
     if (!best) {
       const d = aimDir(p); let ba = .8;
-      for (const tw of s.towers) { const dist = Math.hypot(tw.x - p.x, tw.z - p.z); if (dist > 20) continue; const v = norm({ x: tw.x - p.x, y: tw.padY + 1.2 - (p.feet + BAL.player.eye), z: tw.z - p.z }), a = angleBetween(d, v); if (a < ba) { ba = a; best = tw; } }
+      for (const tw of s.towers) { const dist = Math.hypot(tw.x - p.x, tw.z - p.z); if (dist > 18) continue; const v = norm({ x: tw.x - p.x, y: tw.padY + 1.2 - (p.feet + BAL.player.eye), z: tw.z - p.z }), a = angleBetween(d, v); if (a < ba) { ba = a; best = tw; } }
     }
     t = best;
   }
@@ -177,7 +213,7 @@ function quickUpgrade(s) {
 }
 function salvage(s, t) { const r = Math.floor(t.invested * BAL.economy.salvage); s.gold += r; s.stats.earned += r; ev(s, { type: 'salvage', pos: { x: t.x, y: t.padY, z: t.z }, refund: r, kind: t.kind }); removeTower(s, t); }
 function acquire(s, t) { let best = null, bp = -1; const R = t.stats.range, minR = t.def.minRange || 0; for (const e of s.enemies) { if (e.dead || (!t.def.air && e.def.fly)) continue; const dx = e.x - t.x, dz = e.z - t.z, d2 = dx * dx + dz * dz, rr = R + e.def.radius; if (d2 > rr * rr || d2 < minR * minR) continue; if (e.progress > bp) { bp = e.progress; best = e; } } return best; }
-const muzzleOf = (t, h) => ({ x: t.x - Math.sin(t.yaw) * .8, y: t.padY + h, z: t.z - Math.cos(t.yaw) * .8 });
+const muzzleOf = (t, h) => ({ x: t.x - Math.sin(t.yaw) * .7, y: t.padY + h, z: t.z - Math.cos(t.yaw) * .7 });
 function stepTowers(s, dt) {
   for (const t of s.towers) {
     t.cd -= dt;
@@ -186,7 +222,7 @@ function stepTowers(s, dt) {
     if (t.cd > 0 || !target) continue;
     const st = t.stats, d = t.def; t.cd = 1 / st.rate;
     if (t.kind === 'hydra') {
-      const pts = [muzzleOf(t, 1.7 + tierOf(t.level) * .3)], hit = [target]; let cur = target;
+      const pts = [muzzleOf(t, 1.4 + tierOf(t.level) * .28)], hit = [target]; let cur = target;
       for (let i = 1; i < st.chain; i++) { let nx = null, nd = d.chainRange; for (const e of s.enemies) { if (e.dead || hit.includes(e)) continue; const dd = Math.hypot(e.x - cur.x, e.z - cur.z); if (dd < nd) { nd = dd; nx = e; } } if (!nx) break; hit.push(nx); cur = nx; }
       hit.forEach((e, i) => { dealDamage(s, e, st.dmg * Math.pow(d.falloff, i), { pierce: true }); e.stunT = Math.max(e.stunT, d.stun); pts.push(chest(e)); });
       ev(s, { type: 'chain', pts, color: d.color });
@@ -194,9 +230,9 @@ function stepTowers(s, dt) {
       for (const e of s.enemies) { if (e.dead) continue; const dx = e.x - t.x, dz = e.z - t.z; if (dx * dx + dz * dz > (st.range + e.def.radius) ** 2) continue; dealDamage(s, e, st.dmg, { pierce: true }); applySlow(e, st.slowMul, d.slow.dur); }
       ev(s, { type: 'cryo', pos: { x: t.x, y: t.padY, z: t.z }, r: st.range });
     } else {
-      const m = muzzleOf(t, 1.5), dist = Math.hypot(target.x - t.x, target.z - t.z), dur = clamp(dist / d.shellSpeed, .55, 1.7);
+      const m = muzzleOf(t, 1.3), dist = Math.hypot(target.x - t.x, target.z - t.z), dur = clamp(dist / d.shellSpeed, .55, 1.7);
       const p1 = { x: target.x + target.vx * dur, z: target.z + target.vz * dur };
-      s.projectiles.push({ id: s.nextId++, kind: 'shell', x: m.x, y: m.y, z: m.z, px: m.x, py: m.y, pz: m.z, x0: m.x, y0: m.y, z0: m.z, x1: p1.x, z1: p1.z, t: 0, dur, apex: Math.max(2.6, dist * .3), dmg: st.dmg, splash: st.splash, burn: d.burn, color: d.color });
+      s.projectiles.push({ id: s.nextId++, kind: 'shell', x: m.x, y: m.y, z: m.z, px: m.x, py: m.y, pz: m.z, x0: m.x, y0: m.y, z0: m.z, x1: p1.x, z1: p1.z, t: 0, dur, apex: Math.max(2.4, dist * .3), dmg: st.dmg, splash: st.splash, burn: d.burn, color: d.color });
       ev(s, { type: 'towerShot', kind: 'wyvern', pos: m });
     }
   }
@@ -213,7 +249,7 @@ function spawnEnemy(s, type, gate, baseMul, opt = {}) {
   const def = BAL.enemies[type], lane = s.level.arena.lanes[gate], at = opt.at || lane[0];
   const hp = Math.max(4, Math.round(def.hp * baseMul * (opt.hpMul || 1)));
   const e = { id: s.nextId++, type, def, gate, baseMul, wp: opt.wp ?? 1, progress: opt.progress || 0,
-    x: at.x + (s.rand() - .5) * 1.8, z: at.z + (s.rand() - .5) * 1.8, px: at.x, pz: at.z, py: def.fly ? def.hover : 0, y: def.fly ? def.hover : 0,
+    x: at.x + (s.rand() - .5) * 1.6, z: at.z + (s.rand() - .5) * 1.6, px: at.x, pz: at.z, py: def.fly ? def.hover : 0, y: def.fly ? def.hover : 0,
     hp, maxHp: hp, slowMul: 1, slowT: 0, stunT: 0, burn: null, dotAcc: 0, flash: 0, contactCd: .7, attackCd: 0,
     stompCd: def.stomp ? def.stomp.cd * .6 : 0, broodCd: def.brood ? def.brood.cd : 0, phase: s.rand() * TAU, facing: 0, vx: 0, vz: 0, dead: false };
   e.px = e.x; e.pz = e.z; s.enemies.push(e);
@@ -246,7 +282,7 @@ function stepEnemies(s, dt) {
       const lane = s.level.arena.lanes[e.gate]; let wp = lane[e.wp];
       if (!wp) { coreReach(s, e); continue; }
       let dx = wp.x - e.x, dz = wp.z - e.z, d = Math.hypot(dx, dz);
-      if (d < 1.1) { e.wp++; if (e.wp >= lane.length) { coreReach(s, e); continue; } wp = lane[e.wp]; dx = wp.x - e.x; dz = wp.z - e.z; d = Math.hypot(dx, dz); }
+      if (d < 1.05) { e.wp++; if (e.wp >= lane.length) { coreReach(s, e); continue; } wp = lane[e.wp]; dx = wp.x - e.x; dz = wp.z - e.z; d = Math.hypot(dx, dz); }
       const spd = e.def.speed * e.slowMul, inv = 1 / Math.max(.001, d);
       e.vx = dx * inv * spd; e.vz = dz * inv * spd; e.x += e.vx * dt; e.z += e.vz * dt; e.progress += spd * dt; e.facing = faceYaw(e.vx, e.vz);
     }
@@ -255,7 +291,7 @@ function stepEnemies(s, dt) {
   const es = s.enemies;
   for (let i = 0; i < es.length; i++) { const a = es[i]; if (a.dead) continue;
     for (let j = i + 1; j < es.length; j++) { const b = es[j]; if (b.dead || (!!a.def.fly !== !!b.def.fly)) continue;
-      const dx = b.x - a.x, dz = b.z - a.z, minD = (a.def.radius + b.def.radius) * 1.05, d2 = dx * dx + dz * dz;
+      const dx = b.x - a.x, dz = b.z - a.z, minD = (a.def.radius + b.def.radius) * .95, d2 = dx * dx + dz * dz;
       if (d2 < minD * minD && d2 > 1e-6) { const d = Math.sqrt(d2), k = (minD - d) / d * .5; a.x -= dx * k; a.z -= dz * k; b.x += dx * k; b.z += dz * k; } } }
   if (s._pending.length) { for (const pd of s._pending) spawnEnemy(s, pd.type, pd.gate, pd.baseMul || 1, pd); s._pending.length = 0; }
   s.enemies = s.enemies.filter(e => !e.dead);
@@ -310,13 +346,11 @@ function stepPlayer(s, cmd, dt) {
 }
 function stepAim(s, cmd, dt) {
   const P = BAL.player, p = s.player, eye = { x: p.x, y: p.feet + P.eye, z: p.z }, d = aimDir(p);
-  // Defender targeting: build mode aims far with a tight cone; weapon mode
-  // requires standing close but uses a wide cone and lingers after you look away.
   const nearMode = !s.buildMode;
-  const cone = nearMode ? .36 : .13, reach = nearMode ? 7.2 : 34, release = nearMode ? 9.4 : 38;
+  const cone = nearMode ? .36 : .13, reach = nearMode ? 6.8 : 32, release = nearMode ? 9 : 36;
   let fid = -1, fa = cone;
   for (const t of s.towers) {
-    const c = { x: t.x - eye.x, y: t.padY + 1.35 - eye.y, z: t.z - eye.z };
+    const c = { x: t.x - eye.x, y: t.padY + 1.2 - eye.y, z: t.z - eye.z };
     if (Math.hypot(c.x, c.y, c.z) > reach) continue;
     const a = angleBetween(d, norm(c));
     if (a < fa) { fa = a; fid = t.id; }
@@ -325,19 +359,14 @@ function stepAim(s, cmd, dt) {
   else if (s.focusId >= 0) {
     const t = s.towers.find(x => x.id === s.focusId);
     if (!t) { s.focusId = -1; s.focusHold = 0; }
-    else {
-      const flat = Math.hypot(t.x - p.x, t.z - p.z);
-      if (flat > release || s.focusHold <= 0) { s.focusId = -1; s.focusHold = 0; }
-      else s.focusHold -= dt;
-    }
+    else { const flat = Math.hypot(t.x - p.x, t.z - p.z); if (flat > release || s.focusHold <= 0) { s.focusId = -1; s.focusHold = 0; } else s.focusHold -= dt; }
   }
   if (s.focusId < 0) { s.focusHold = 0; s.focusNear = false; }
-  // Build pads are only interactive in build mode.
   let pi = -1, pa = .12;
   if (s.buildMode) {
     for (const pad of s.pads) {
       const c = { x: pad.x - eye.x, y: pad.y + .35 - eye.y, z: pad.z - eye.z };
-      if (Math.hypot(c.x, c.y, c.z) > 32) continue;
+      if (Math.hypot(c.x, c.y, c.z) > 30) continue;
       const a = angleBetween(d, norm(c)); if (a < pa) { pa = a; pi = pad.i; }
     }
   }
@@ -347,7 +376,7 @@ function stepAim(s, cmd, dt) {
     const pad = s.pads[pi];
     if (pad.tower) reason = 'PAD OCCUPIED';
     else if (s.gold < def.cost) reason = `NEED ${def.cost}g`;
-    else if (Math.hypot(p.x - pad.x, p.z - pad.z) < 1.6 && Math.abs(p.feet - pad.y) < 2) reason = 'STEP OFF THE PAD';
+    else if (Math.hypot(p.x - pad.x, p.z - pad.z) < 1.5 && Math.abs(p.feet - pad.y) < 2) reason = 'STEP OFF THE PAD';
     else valid = true;
   }
   s.ghost = { pad: pi, valid, reason, quick: false, kind };
