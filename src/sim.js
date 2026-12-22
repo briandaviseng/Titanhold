@@ -1,6 +1,6 @@
 // TITANHOLD — decoupled simulation. Pure logic, no THREE.
-// Upgrades work during prep AND combat; a quick-upgrade command targets the
-// focused defender or the nearest one in front, so mid-wave upgrades are easy.
+// Rooms are bounded halls; the Heartstone sits at level.arena.core (not always
+// center). Upgrades work during prep AND combat; quick-upgrade targets nearest.
 import { BAL } from './balance.js';
 const TAU=Math.PI*2;
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -21,16 +21,16 @@ function angleBetween(a,b){const cx=a.y*b.z-a.z*b.y,cy=a.z*b.x-a.x*b.z,cz=a.x*b.
 function raySphere(o,d,c,r){const ox=o.x-c.x,oy=o.y-c.y,oz=o.z-c.z;const b=ox*d.x+oy*d.y+oz*d.z,cc=ox*ox+oy*oy+oz*oz-r*r,h=b*b-cc;if(h<0)return null;const t=-b-Math.sqrt(h);if(t>.01)return t;const t2=-b+Math.sqrt(h);return t2>.01?t2:null;}
 function rayBox(o,d,mn,mx){let tmin=.01,tmax=1e9;const oa=[o.x,o.y,o.z],da=[d.x,d.y,d.z];for(let i=0;i<3;i++){if(Math.abs(da[i])<1e-8){if(oa[i]<mn[i]||oa[i]>mx[i])return null;continue;}let t1=(mn[i]-oa[i])/da[i],t2=(mx[i]-oa[i])/da[i];if(t1>t2){const t=t1;t1=t2;t2=t;}tmin=Math.max(tmin,t1);tmax=Math.min(tmax,t2);if(tmin>tmax)return null;}return tmin;}
 function jitterDir(d,sp,rand){if(sp<=0)return d;let ux=0,uy=1,uz=0;if(Math.abs(d.y)>.95){ux=1;uy=0;}let rx=d.y*uz-d.z*uy,ry=d.z*ux-d.x*uz,rz=d.x*uy-d.y*ux;const rl=Math.hypot(rx,ry,rz)||1;rx/=rl;ry/=rl;rz/=rl;const vx=d.y*rz-d.z*ry,vy=d.z*rx-d.x*rz,vz=d.x*ry-d.y*rx;const a=rand()*TAU,r=sp*Math.sqrt(rand());return norm({x:d.x+(rx*Math.cos(a)+vx*Math.sin(a))*r,y:d.y+(ry*Math.cos(a)+vy*Math.sin(a))*r,z:d.z+(rz*Math.cos(a)+vz*Math.sin(a))*r});}
-function makePlayer(){const P=BAL.player;return{x:P.spawn.x,z:P.spawn.z,feet:0,px:P.spawn.x,pz:P.spawn.z,pfeet:0,vx:0,vz:0,vy:0,yaw:0,pitch:0,hp:P.hp,maxHp:P.hp,grounded:true,wIdx:0,weapons:BAL.weapons.map(w=>({ammo:w.mag,reloading:false,reloadT:0})),fireCd:0,bloom:0,ads:0,dashT:0,dashCd:0,dashDx:0,dashDz:-1,deadT:0,lastHurt:-99,walkT:0,moving:false,sprinting:false};}
-function buildStatics(level){const A=level.arena,obstacles=[],grounds=[];const voidLv=!!level.env.void;
+function makePlayer(spawn){const P=BAL.player;const sp=spawn||P.spawn;return{x:sp.x,z:sp.z,feet:0,px:sp.x,pz:sp.z,pfeet:0,vx:0,vz:0,vy:0,yaw:sp.yaw||0,pitch:0,hp:P.hp,maxHp:P.hp,grounded:true,wIdx:0,weapons:BAL.weapons.map(w=>({ammo:w.mag,reloading:false,reloadT:0})),fireCd:0,bloom:0,ads:0,dashT:0,dashCd:0,dashDx:0,dashDz:-1,deadT:0,lastHurt:-99,walkT:0,moving:false,sprinting:false};}
+function buildStatics(level){const A=level.arena,obstacles=[],grounds=[];const voidLv=!!level.env.void;const C=A.core;
   for(const p of A.platforms){const o={minX:p.x,maxX:p.x+p.w,minZ:p.z,maxZ:p.z+p.d,top:p.h};obstacles.push(o);grounds.push({type:'box',...o});}
   for(const b of A.blocks){const o={minX:b.x,maxX:b.x+b.w,minZ:b.z,maxZ:b.z+b.d,top:b.h};obstacles.push(o);grounds.push({type:'box',...o});}
   for(const r of A.ramps){let minX,maxX,minZ,maxZ;if(r.dir==='x+'||r.dir==='x-'){minX=r.dir==='x+'?r.x:r.x-r.d;maxX=minX+r.d;minZ=r.z-r.w/2;maxZ=r.z+r.w/2;}else{minZ=r.dir==='z+'?r.z:r.z-r.d;maxZ=minZ+r.d;minX=r.x-r.w/2;maxX=r.x+r.w/2;}grounds.push({type:'ramp',minX,maxX,minZ,maxZ,h:r.h,dir:r.dir});}
   if(voidLv){for(const lane of A.lanes)for(let i=0;i<lane.length-1;i++){const a=lane[i],b=lane[i+1];grounds.push({type:'box',minX:Math.min(a.x,b.x)-2,maxX:Math.max(a.x,b.x)+2,minZ:Math.min(a.z,b.z)-2,maxZ:Math.max(a.z,b.z)+2,top:0});}
-    grounds.push({type:'circle',x:0,z:0,r:8,top:0});
+    grounds.push({type:'circle',x:C.x,z:C.z,r:8,top:0});
     for(const p of A.pads)grounds.push({type:'circle',x:p.x,z:p.z,r:2.1,top:0});}
-  grounds.push({type:'circle',x:0,z:0,r:BAL.core.daisR,top:.18});
-  grounds.push({type:'circle',x:0,z:0,r:4.4,top:.35});
+  grounds.push({type:'circle',x:C.x,z:C.z,r:BAL.core.daisR,top:.18});
+  grounds.push({type:'circle',x:C.x,z:C.z,r:4.4,top:.35});
   return{obstacles,grounds,voidLv};}
 export function createSim(levelIdx=0,diffKey='veteran',meta=DEFAULT_META,unlocked=1){
   const level=BAL.levels[clamp(levelIdx,0,BAL.levels.length-1)];
@@ -39,13 +39,14 @@ export function createSim(levelIdx=0,diffKey='veteran',meta=DEFAULT_META,unlocke
   const coreMax=100+meta.coreHp;
   const avail=BAL.weapons.map((w,i)=>w.unlock<unlocked?i:-1).filter(i=>i>=0);
   return{levelIdx,level,diffKey,diff,mb:meta,state:'title',time:0,wave:0,totalWaves:level.waves.length,
+    corePos:level.arena.core,spawn:level.arena.spawn,bounds:{w:level.arena.w,d:level.arena.d},
     prepLeft:0,waveTime:0,waveLabel:'',waveTotal:0,spawnQueue:[],gatesActive:level.arena.gates.map(()=>false),
     gold:diff.start+meta.startGold,core:{hp:coreMax,max:coreMax},
     pads:level.arena.pads.map((p,i)=>({i,x:p.x,z:p.z,y:p.y||0,tower:null})),
     towers:[],enemies:[],projectiles:[],_pending:[],nextId:1,
     defIndex:0,buildMode:false,ghost:{pad:-1,valid:false,reason:'',quick:false,kind:'hydra'},
     focusId:-1,aimOnTarget:false,salvageHold:0,salvageTarget:-1,lastDevice:'kb',
-    availWeapons:avail,player:makePlayer(),
+    availWeapons:avail,player:makePlayer(level.arena.spawn),
     stats:{kills:0,shots:0,hits:0,built:0,earned:0,spent:0,coreHits:0,towersLost:0},
     events:[],rand:mulberry((Math.random()*1e9)|0),obstacles:st.obstacles,grounds:st.grounds,voidLv:st.voidLv,shardAward:0,stars:0};}
 export function begin(s,levelIdx,diffKey,meta,unlocked){Object.assign(s,createSim(levelIdx,diffKey,meta,unlocked));s.state='prep';s.prepLeft=BAL.prep.first;ev(s,{type:'prepStart',first:true});}
@@ -57,18 +58,18 @@ function groundAt(s,x,z,feet,tol){let g=s.voidLv?-30:0;
     else{if(x<r.minX||x>r.maxX||z<r.minZ||z>r.maxZ)continue;const t=r.dir==='x+'?(x-r.minX)/(r.maxX-r.minX):r.dir==='x-'?(r.maxX-x)/(r.maxX-r.minX):r.dir==='z+'?(z-r.minZ)/(r.maxZ-r.minZ):(r.maxZ-z)/(r.maxZ-r.minZ);top=r.h*clamp(t,0,1);}
     if(top<=feet+tol&&top>g)g=top;}
   return g;}
-function collidePlayer(s,p){const P=BAL.player,r=P.radius,maxR=s.level.arena.radius-1.5;
+function collidePlayer(s,p){const P=BAL.player,r=P.radius;const W=s.bounds.w-1,D=s.bounds.d-1;
   for(let pass=0;pass<3;pass++){let moved=false;
-    const rr=Math.hypot(p.x,p.z);if(rr>maxR){p.x*=maxR/rr;p.z*=maxR/rr;moved=true;}
+    if(p.x>W){p.x=W;moved=true;}if(p.x<-W){p.x=-W;moved=true;}if(p.z>D){p.z=D;moved=true;}if(p.z<-D){p.z=-D;moved=true;}
     for(const o of s.obstacles){if(p.feet>=o.top-P.step)continue;const cx=clamp(p.x,o.minX,o.maxX),cz=clamp(p.z,o.minZ,o.maxZ);const dx=p.x-cx,dz=p.z-cz,d2=dx*dx+dz*dz;
       if(d2<r*r){if(d2>1e-9){const d=Math.sqrt(d2),k=(r-d)/d;p.x+=dx*k;p.z+=dz*k;}else{const l=p.x-o.minX,ri=o.maxX-p.x,t=p.z-o.minZ,b=o.maxZ-p.z,m=Math.min(l,ri,t,b);if(m===l)p.x=o.minX-r;else if(m===ri)p.x=o.maxX+r;else if(m===t)p.z=o.minZ-r;else p.z=o.maxZ+r;}moved=true;}}
-    const cyls=[{x:0,z:0,r:BAL.core.radius+.35,y0:0,y1:3.4}];
+    const C=s.corePos;const cyls=[{x:C.x,z:C.z,r:BAL.core.radius+.35,y0:0,y1:3.4}];
     for(const t of s.towers)cyls.push({x:t.x,z:t.z,r:1.05,y0:t.padY,y1:t.padY+2.7});
     for(const c of cyls){if(p.feet>c.y1||p.feet+P.height<c.y0)continue;const dx=p.x-c.x,dz=p.z-c.z,rr2=c.r+r,d2=dx*dx+dz*dz;if(d2<rr2*rr2&&d2>1e-9){const d=Math.sqrt(d2),k=(rr2-d)/d;p.x+=dx*k;p.z+=dz*k;moved=true;}}
     if(!moved)break;}}
 function rayWorld(s,o,d,range){let t=range;if(d.y<-1e-4&&!s.voidLv){const tg=-o.y/d.y;if(tg>0&&tg<t)t=tg;}
   for(const b of s.obstacles){const tb=rayBox(o,d,[b.minX,0,b.minZ],[b.maxX,b.top,b.maxZ]);if(tb!==null&&tb<t)t=tb;}
-  const cr=BAL.core.radius+.2;const tc=rayBox(o,d,[-cr,0,-cr],[cr,3.2,cr]);if(tc!==null&&tc<t)t=tc;return t;}
+  const C=s.corePos,cr=BAL.core.radius+.2;const tc=rayBox(o,d,[C.x-cr,0,C.z-cr],[C.x+cr,3.2,C.z+cr]);if(tc!==null&&tc<t)t=tc;return t;}
 const chest=e=>({x:e.x,y:e.y+e.def.height*.52,z:e.z});
 const headP=e=>({x:e.x,y:e.y+e.def.height*.86,z:e.z});
 function dealDamage(s,e,dmg,opt={}){if(e.dead)return 0;if(e.def.boss)dmg*=s.mb.bossDmg;const armor=(!opt.pierce&&e.def.armor)?e.def.armor:0;const actual=Math.max(1,dmg-armor);e.hp-=actual;e.flash=.12;if(e.hp<=0)killEnemy(s,e);return actual;}
@@ -193,7 +194,7 @@ function waveCleared(s){const bonus=BAL.economy.waveBonus(s.wave)+s.mb.waveBonus
   else{s.state='prep';s.prepLeft=BAL.prep.between;ev(s,{type:'prepStart'});}}
 function stepPlayer(s,cmd,dt){const P=BAL.player,p=s.player;
   if(p.deadT>0){p.deadT-=dt;p.vx=p.vz=0;
-    if(p.deadT<=0){const pen=Math.floor(s.gold*P.deathPenalty);s.gold-=pen;p.x=P.spawn.x;p.z=P.spawn.z;p.feet=0;p.px=p.x;p.pz=p.z;p.pfeet=0;p.vx=p.vz=p.vy=0;p.hp=p.maxHp;p.weapons.forEach((w,i)=>{w.ammo=BAL.weapons[i].mag;w.reloading=false;});p.grounded=true;ev(s,{type:'respawn',penalty:pen});}
+    if(p.deadT<=0){const pen=Math.floor(s.gold*P.deathPenalty);s.gold-=pen;p.x=s.spawn.x;p.z=s.spawn.z;p.feet=0;p.px=p.x;p.pz=p.z;p.pfeet=0;p.vx=p.vz=p.vy=0;p.hp=p.maxHp;p.weapons.forEach((w,i)=>{w.ammo=BAL.weapons[i].mag;w.reloading=false;});p.grounded=true;ev(s,{type:'respawn',penalty:pen});}
     return;}
   p.fireCd-=dt;p.dashCd-=dt;
   p.ads+=((cmd.ads?1:0)-p.ads)*Math.min(1,dt*10);
@@ -211,7 +212,7 @@ function stepPlayer(s,cmd,dt){const P=BAL.player,p=s.player;
   p.feet+=p.vy*dt;
   if(p.feet<=g){if(!p.grounded&&p.vy<-8)ev(s,{type:'land',pos:{x:p.x,y:g,z:p.z}});p.feet=g;p.vy=0;p.grounded=true;}
   else if(p.feet>g+.03)p.grounded=false;
-  if(s.voidLv&&p.feet<-9){damagePlayer(s,25);p.x=P.spawn.x;p.z=P.spawn.z;p.feet=0;p.px=p.x;p.pz=p.z;p.vy=0;p.vx=p.vz=0;ev(s,{type:'fell'});}
+  if(s.voidLv&&p.feet<-9){damagePlayer(s,25);p.x=s.spawn.x;p.z=s.spawn.z;p.feet=0;p.px=p.x;p.pz=p.z;p.vy=0;p.vx=p.vz=0;ev(s,{type:'fell'});}
   if(p.grounded&&p.moving)p.walkT+=dt*(p.sprinting?1.5:1);
   if(s.time-p.lastHurt>P.regenDelay&&p.hp<p.maxHp)p.hp=Math.min(p.maxHp,p.hp+P.regenRate*s.mb.regen*dt);
   const ws=curWState(s),W=curWeapon(s);
