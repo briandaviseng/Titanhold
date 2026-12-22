@@ -1,10 +1,12 @@
-// TITANHOLD — bootstrap & fixed-step loop. Campaign progression, weapons, meta.
+// TITANHOLD — bootstrap & fixed-step loop.
+// No JS requestFullscreen: installed PWAs get fullscreen/landscape from the
+// manifest, so Chrome never shows the "running full screen" toast.
 import { BAL } from './balance.js';
 import { createSim, begin, update, computeMeta } from './sim.js';
 import { Input } from './input.js';
 import { createAudio } from './audio.js';
 import { createUI } from './ui.js';
-const DEFAULTS={sensX:1,sensY:.85,deadzone:.12,curve:'dynamic',invertY:false,assist:.65,vibration:true,fov:78,quality:'high',showFps:false,master:.8,sfx:.9,music:.55};
+const DEFAULTS={sensX:1,sensY:.85,deadzone:.12,curve:'dynamic',invertY:false,assist:.65,vibration:true,fov:78,quality:'high',minimap:true,showFps:false,master:.8,sfx:.9,music:.55};
 const SPEEDS=[1,1.5,2];const FDT=1/60;
 const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -18,7 +20,6 @@ async function boot(){
   let gfx=null,sim=createSim(0,'veteran',computeMeta(progress.nodes),progress.unlocked);
   let speedIdx=0,acc=0,last=performance.now(),deferredInstall=null;
   const coarse=matchMedia('(pointer:coarse)').matches;
-  const smallScreen=Math.min(screen.width||9999,screen.height||9999)<900;
   const portraitMQ=matchMedia('(orientation: portrait)');let portrait=portraitMQ.matches;
   const ui=createUI(settings,{
     onLaunch:()=>startRun(),onResume:()=>resume(),onRestart:()=>startRun(),onQuit:()=>quitToTitle(),
@@ -39,7 +40,7 @@ async function boot(){
   });
   ui.setProgress(progress);
   input.attachTouch({stick:$('t-stick'),nub:$('t-nub'),look:$('t-look'),fire:$('t-fire'),jump:$('t-jump'),dash:$('t-dash'),
-    reload:$('t-reload'),place:$('t-place'),build:$('t-build'),wave:$('t-wave'),ads:$('t-ads'),weapon:$('t-weapon')});
+    reload:$('t-reload'),place:$('t-place'),build:$('t-build'),wave:$('t-wave'),ads:$('t-ads'),weapon:$('t-weapon'),upgrade:$('t-upgrade')});
   input.onDevice=d=>ui.setDevice(d);
   input.onPad=(on,name)=>{ui.setPadConnected(on);ui.toast(on?`GAMEPAD BOUND · ${name||'CONTROLLER'} — BUTTONS HIDDEN`:'GAMEPAD LEFT — BUTTONS RESTORED',on?'success':'warn');};
   input.onGesture=()=>audio.unlock();
@@ -47,12 +48,12 @@ async function boot(){
   const playing=()=>sim.state==='prep'||sim.state==='combat';
   function applySettings(key){if(!key||key==='quality')gfx?.setQuality(settings.quality);if(!key||key==='fov')gfx?.setFov(settings.fov);audio.setVolumes();}
   function tryLock(){if(input.device==='kb'&&!coarse&&!document.pointerLockElement){try{const p=canvas.requestPointerLock();if(p&&p.catch)p.catch(()=>{});}catch(_){}}}
-  async function tryLandscapeLock(){if(!coarse||!smallScreen)return;
-    try{if(!document.fullscreenElement&&document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();}catch(_){}
-    try{if(screen.orientation&&screen.orientation.lock)await screen.orientation.lock('landscape');}catch(_){}}
+  // Orientation lock only when the platform already grants fullscreen
+  // (installed PWA). Never call requestFullscreen from a tab.
+  function tryOrientationLock(){try{if(document.fullscreenElement&&screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{});}catch(_){}}
   function syncOrientation(){portrait=portraitMQ.matches;$('rotate').hidden=!portrait;document.body.classList.toggle('portrait',portrait);
     if(portrait){acc=0;if(document.pointerLockElement)document.exitPointerLock();if(playing()&&!ui.overlay)openPause();}}
-  function startRun(){audio.unlock();tryLandscapeLock();
+  function startRun(){audio.unlock();tryOrientationLock();
     const lvl=ui.selectedLevel;
     sim=createSim(lvl,ui.diff,computeMeta(progress.nodes),progress.unlocked);
     begin(sim,lvl,ui.diff,computeMeta(progress.nodes),progress.unlocked);
@@ -72,9 +73,8 @@ async function boot(){
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();ui.fatal('Graphics context lost. Relight the torches.');});
   window.addEventListener('resize',()=>{gfx.resize();syncOrientation();});
   window.addEventListener('orientationchange',syncOrientation);
-  document.addEventListener('fullscreenchange',syncOrientation);
+  document.addEventListener('fullscreenchange',()=>{syncOrientation();tryOrientationLock();});
   if(portraitMQ.addEventListener)portraitMQ.addEventListener('change',syncOrientation);else if(portraitMQ.addListener)portraitMQ.addListener(syncOrientation);
-  if(coarse&&document.fullscreenEnabled){$('rotate-fs').hidden=false;$('rotate-fs').addEventListener('click',()=>{audio.unlock();tryLandscapeLock();});}
   document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&playing()&&!ui.overlay&&input.device==='kb'&&!coarse&&!portrait)openPause();});
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing()&&!ui.overlay)openPause();});
   canvas.addEventListener('click',()=>{audio.unlock();if(playing()&&!ui.overlay&&!portrait)tryLock();});
@@ -103,13 +103,13 @@ async function boot(){
           gfx.addSway(look.x,look.y);
           const mv=input.move();
           const cmd={mx:mv.x,my:mv.y,fire:held.fire,firePressed:ed.firePressed,ads:held.ads,sprint:held.sprint,
-            jump:ed.jump,dash:ed.dash,reload:ed.reload,upgrade:ed.reload,place:ed.place,
+            jump:ed.jump,dash:ed.dash,reload:ed.reload,upgrade:ed.reload,upgradeAll:ed.upgradeCombo,place:ed.place,
             cycle:(ed.cycleR?1:0)-(ed.cycleL?1:0),defSelect:null,buildToggle:ed.buildToggle,launch:ed.launch,
             repair:ed.repair,salvageHeld:held.salvage,weaponSwitch:ed.weaponSelect,weaponCycle:ed.weaponCycle,
             assist:settings.assist,device:input.device};
           acc+=dt*SPEEDS[speedIdx];let steps=0;
           while(acc>=FDT&&steps<5){update(sim,cmd,FDT);
-            cmd.jump=cmd.dash=cmd.reload=cmd.upgrade=cmd.place=cmd.firePressed=false;
+            cmd.jump=cmd.dash=cmd.reload=cmd.upgrade=cmd.upgradeAll=cmd.place=cmd.firePressed=false;
             cmd.buildToggle=cmd.launch=cmd.repair=cmd.weaponCycle=false;cmd.cycle=0;cmd.weaponSwitch=null;
             acc-=FDT;steps++;if(sim.state==='victory'||sim.state==='defeat'){acc=0;break;}}
           if(steps===5)acc=0;}}
