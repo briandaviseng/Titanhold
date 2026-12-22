@@ -1,5 +1,5 @@
 /* TITANHOLD service worker — precache shell, runtime-cache engine & fonts. */
-const VERSION='titanhold-v3.0.0';
+const VERSION='titanhold-v3.1.0';
 const SHELL=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./icons/icon.svg',
   './src/main.js','./src/balance.js','./src/sim.js','./src/input.js','./src/gfx.js','./src/ui.js','./src/audio.js'];
 const RUNTIME_HOSTS=['cdn.jsdelivr.net','fonts.googleapis.com','fonts.gstatic.com'];
