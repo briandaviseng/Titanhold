@@ -5,7 +5,7 @@ export class Input{
     this.mouse={l:false,r:false,dx:0,dy:0};this.mEdge={l:false,r:false};this.wheel=0;
     this.touch={mx:0,my:0,fire:false,ads:false,active:false};this.touchLook={dx:0,dy:0};this.touchEdge=new Set();
     this.onDevice=null;this.onPad=null;this.onGesture=null;this._bind();}
-  _bind(){const gameKeys=new Set(['Space','Tab','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','KeyR','KeyF','KeyB','KeyN','KeyG','KeyV','KeyC','KeyX','KeyH','KeyP','KeyM','Digit1','Digit2','Digit3']);
+  _bind(){const gameKeys=new Set(['Space','Tab','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','KeyR','KeyF','KeyB','KeyN','KeyG','KeyV','KeyC','KeyX','KeyH','KeyP','KeyM','KeyU','Digit1','Digit2','Digit3']);
     window.addEventListener('keydown',e=>{const tag=(e.target&&e.target.tagName)||'';if(tag==='INPUT'||tag==='SELECT'||tag==='TEXTAREA'){if(e.code==='Escape')this.keyEdge.add('Escape');return;}
       if(this.onGesture)this.onGesture();if(!e.repeat)this.keyEdge.add(e.code);this.keys.add(e.code);this.setDevice('kb');if(gameKeys.has(e.code))e.preventDefault();});
     window.addEventListener('keyup',e=>this.keys.delete(e.code));
@@ -37,6 +37,7 @@ export class Input{
   btn(i){return!!this.curB[i];}edge(i){return!!(this.curB[i]&&!this.prevB[i]);}
   trig(i){return this.pad&&this.pad.buttons[i]?this.pad.buttons[i].value:0;}
   edges(){const K=this.keyEdge,has=k=>K.has(k),T=this.touchEdge;
+    const comboNow=this.curB[4]&&this.curB[5],comboPrev=this.prevB[4]&&this.prevB[5];
     const e={confirm:this.edge(0)||has('Space')||has('Enter')||T.has('jump'),cancel:this.edge(1)||has('Backspace'),escape:has('Escape'),
       jump:this.edge(0)||has('Space')||T.has('jump'),dash:this.edge(1)||has('KeyC')||T.has('dash'),
       reload:this.edge(2)||has('KeyR')||T.has('reload'),place:this.edge(3)||has('KeyF')||T.has('place'),
@@ -44,6 +45,7 @@ export class Input{
       firePressed:(this.curB[7]&&!this.prevB[7])||this.mEdge.l||T.has('fire'),
       buildToggle:this.edge(12)||has('KeyB')||T.has('build'),launch:this.edge(13)||has('KeyN')||T.has('wave'),
       repair:this.edge(14)||has('KeyG'),weaponCycle:this.edge(11)||T.has('weapon'),
+      upgradeCombo:(comboNow&&!comboPrev)||has('KeyU')||T.has('upgrade'),
       weaponSelect:has('Digit1')?0:has('Digit2')?1:has('Digit3')?2:null,
       start:this.edge(9),select:this.edge(8)||has('KeyP'),help:has('Tab')||has('KeyH'),mute:has('KeyM'),
       up:this.edge(12),down:this.edge(13),left:this.edge(14),right:this.edge(15)};
@@ -72,5 +74,6 @@ export class Input{
     const bindBtn=(el,key,toggle)=>{if(!el)return;el.addEventListener('pointerdown',e=>{e.preventDefault();if(toggle)this.touch[key]=!this.touch[key];else{this.touch[key]=true;this.touchEdge.add(key);}if(key==='ads')el.style.background=this.touch.ads?'rgba(255,179,71,.4)':'';});
       const up=()=>{if(!toggle)this.touch[key]=false;};el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);el.addEventListener('pointerleave',up);};
     bindBtn(dom.fire,'fire');bindBtn(dom.jump,'jump');bindBtn(dom.dash,'dash');bindBtn(dom.reload,'reload');
-    bindBtn(dom.place,'place');bindBtn(dom.build,'build');bindBtn(dom.wave,'wave');bindBtn(dom.ads,'ads',true);bindBtn(dom.weapon,'weapon');}
+    bindBtn(dom.place,'place');bindBtn(dom.build,'build');bindBtn(dom.wave,'wave');bindBtn(dom.ads,'ads',true);
+    bindBtn(dom.weapon,'weapon');bindBtn(dom.upgrade,'upgrade');}
 }
